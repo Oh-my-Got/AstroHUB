@@ -6,7 +6,7 @@ The project is coursework for the module **Web Development and User Experience (
 
 ## Status
 
-Planning and project setup.
+V0.1 complete: minimal frontend/backend skeleton and verified local health handshake.
 
 Validated stack:
 
@@ -14,7 +14,7 @@ Validated stack:
 - **Node.js + TypeScript** backend
 - **PostgreSQL** database
 
-The exact package manager, ORM/query layer, map library, session implementation and deployment target have not yet been selected.
+The package manager is npm. The ORM/query layer, map library, session implementation and deployment target remain open.
 
 ## Product concept
 
@@ -59,19 +59,47 @@ observatory-live/
 
 ## Development
 
-Development commands will be added after the frontend/backend packages and package manager are initialized.
+Prerequisite: Node.js 22.18+ **x64**, with npm. Use a new terminal after installing Node.js.
 
-Expected local services:
+Install dependencies and copy local configuration (from the repository root):
 
-- Node.js
-- PostgreSQL
-- Git
-- Browser DevTools
+```powershell
+npm --prefix frontend ci
+npm --prefix backend ci
+Copy-Item frontend/.env.example frontend/.env
+Copy-Item backend/.env.example backend/.env
+```
 
-Optional GUI tools:
+Keep existing local .env files when repeating setup.
 
-- pgAdmin or DBeaver for database inspection
-- Bruno/Postman for API testing
+Start each service in a separate terminal:
+
+```powershell
+npm --prefix backend run dev
+npm --prefix frontend run dev
+```
+
+Open http://127.0.0.1:4321. The development page displays the backend connection result.
+The backend health endpoint is http://127.0.0.1:3001/health and returns {"status":"ok"}.
+Use 127.0.0.1 consistently: the backend permits the exact FRONTEND_ORIGIN from backend/.env.
+PUBLIC_BACKEND_URL in frontend/.env must match the backend address. Restart after environment changes.
+
+Verification:
+
+```powershell
+npm --prefix backend run check
+npm --prefix backend run build
+npm --prefix frontend run check
+npm --prefix frontend run build
+Invoke-RestMethod http://127.0.0.1:3001/health
+```
+
+Stop the backend and reload the frontend: the development status must report unavailable
+within five seconds, while the project heading remains visible. Restart and reload to recover.
+Production static output contains the project heading without the development status panel.
+Run the compiled backend with npm --prefix backend start.
+
+V0.1 adds no database, external providers, accounts, or visual design.
 
 ## Documentation
 

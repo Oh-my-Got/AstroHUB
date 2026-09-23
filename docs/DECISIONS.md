@@ -470,8 +470,8 @@ Backend and frontend both need explicit status/error models.
 
 The following decisions are intentionally unresolved:
 
-- [ ] Package manager (`npm`, `pnpm`, other)
-- [ ] Node HTTP framework
+- [x] Package manager: npm (ADR-018)
+- [x] V0.1 HTTP server: built-in node:http (ADR-018)
 - [ ] ORM/query layer
 - [ ] Runtime validation library
 - [ ] Session library/store
@@ -485,3 +485,27 @@ The following decisions are intentionally unresolved:
 - [ ] Whether a complex island needs React/Svelte
 
 When each is resolved, add an ADR instead of silently editing this list.
+
+## ADR-018 — V0.1 package manager and HTTP server
+
+**Status:** Accepted by the user on 2026-09-23.
+
+### Decision
+
+Use npm with separate frontend and backend package manifests and committed lockfiles.
+Use Node.js built-in node:http for the V0.1 GET /health endpoint; no HTTP framework is needed.
+Astro remains the frontend. TypeScript 5.9.3 is used for type checking and backend compilation.
+Node 22.18+ can execute the backend's erasable TypeScript directly during development.
+
+### Alternatives considered
+
+pnpm and an Express backend. Neither is required for this one-route skeleton.
+
+### Consequences
+
+Each package is installed and run separately. Runtime dependencies remain small.
+Astro and its check tooling are dependencies that must be maintained and audited through npm.
+Use Node.js x64: the installed x86 runtime could not load the current Astro bundler.
+Service-local ignored .env files configure the backend URL and allowed frontend origin.
+The health request and its success/failure status are development-only.
+This does not select a deployment target or any later database/session integration.
