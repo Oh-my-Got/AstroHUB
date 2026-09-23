@@ -6,7 +6,7 @@ The project is coursework for the module **Web Development and User Experience (
 
 ## Status
 
-V0.1 complete: minimal frontend/backend skeleton and verified local health handshake.
+V0.2 complete: PostgreSQL observatories via Prisma, backend catalogue API and static Astro detail pages.
 
 Validated stack:
 
@@ -14,7 +14,7 @@ Validated stack:
 - **Node.js + TypeScript** backend
 - **PostgreSQL** database
 
-The package manager is npm. The ORM/query layer, map library, session implementation and deployment target remain open.
+The package manager is npm and the ORM is Prisma. Map library, session implementation and deployment target remain open.
 
 ## Product concept
 
@@ -61,7 +61,7 @@ observatory-live/
 
 Prerequisite: Node.js 22.18+ **x64**, with npm. Use a new terminal after installing Node.js.
 
-Install dependencies and copy local configuration (from the repository root):
+Follow [V0.2 database setup](docs/V0_2_SETUP.md) to create the database, set DATABASE_URL and run migrations/seed. Install dependencies and copy local configuration only on first setup (from the repository root):
 
 ```powershell
 npm --prefix frontend ci
@@ -99,7 +99,7 @@ within five seconds, while the project heading remains visible. Restart and relo
 Production static output contains the project heading without the development status panel.
 Run the compiled backend with npm --prefix backend start.
 
-V0.1 adds no database, external providers, accounts, or visual design.
+V0.2 setup and database commands: [local database guide](docs/V0_2_SETUP.md). External providers, accounts and visual design remain future work.
 
 ## Documentation
 

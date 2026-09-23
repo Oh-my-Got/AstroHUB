@@ -472,7 +472,7 @@ The following decisions are intentionally unresolved:
 
 - [x] Package manager: npm (ADR-018)
 - [x] V0.1 HTTP server: built-in node:http (ADR-018)
-- [ ] ORM/query layer
+- [x] ORM/query layer: Prisma (ADR-019)
 - [ ] Runtime validation library
 - [ ] Session library/store
 - [ ] Map library
@@ -509,3 +509,35 @@ Use Node.js x64: the installed x86 runtime could not load the current Astro bund
 Service-local ignored .env files configure the backend URL and allowed frontend origin.
 The health request and its success/failure status are development-only.
 This does not select a deployment target or any later database/session integration.
+
+## ADR-019 — Prisma for the PostgreSQL catalogue
+
+**Status:** Accepted by the user on 2026-09-23.
+
+### Decision
+
+Use Prisma 7.10.0 with its PostgreSQL driver adapter and the existing local PostgreSQL 18.
+Keep schema and committed SQL migrations in backend/prisma; no separate migration framework.
+Use migrate deploy to apply the initial migration without a shadow database or reset.
+The seed adds missing Paranal and La Silla records without overwriting existing rows.
+
+### Alternatives considered
+
+The smaller pg + SQL-only option was proposed; the user explicitly selected Prisma.
+
+### Consequences
+
+The model provides typed queries; generated client code must be regenerated and compiled.
+CLI/client/adapter versions are pinned together. Parameterized Prisma model queries handle slugs.
+Database credentials stay in backend/.env. Runtime errors return generic 503 responses.
+The initial migration includes coordinate, slug, URL and non-empty text CHECK constraints.
+Migration SQL is authoritative for CHECK constraints not expressible in the Prisma schema.
+CLI transitive dependency security overrides are documented in V0_2_SETUP.md.
+
+### V0.2 rendering choice
+
+Keep the existing Astro static output. getStaticPaths obtains core data from the backend API;
+no PostgreSQL driver or credentials enter the frontend. Builds require backend/database access,
+fail visibly if unavailable, and must be repeated when core data changes. Generated detail pages
+remain readable without backend availability or client JavaScript.
+This is the minimal approach for V0.2; V0.3 rendering/SEO work remains unchecked.

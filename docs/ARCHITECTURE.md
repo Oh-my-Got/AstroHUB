@@ -483,10 +483,10 @@ Desired property:
 
 Do not choose a deployment platform until the application requirements are concrete enough to compare hosting constraints.
 
-## 20. Architecture questions still open
+## 20. Architecture decisions and remaining questions
 
-- ORM/query layer;
-- package manager;
+- ORM/query layer: Prisma, selected in ADR-019;
+- package manager: npm, selected in ADR-018;
 - map library;
 - session library/store;
 - exact API cache storage schema;

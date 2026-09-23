@@ -1,0 +1,38 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { getObservatories } from '../../lib/observatories';
+import type { Observatory } from '../../lib/observatories';
+
+export const getStaticPaths = (async () => {
+  const observatories = await getObservatories();
+  return observatories.map(observatory => ({
+    params: { slug: observatory.slug },
+    props: { observatory },
+  }));
+}) satisfies GetStaticPaths;
+
+interface Props { observatory: Observatory }
+const { observatory } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{observatory.name} | Observatory Live</title>
+  </head>
+  <body>
+    <main>
+      <a href="/">Observatory Live</a>
+      <h1>{observatory.name}</h1>
+      <dl>
+        <dt>Country</dt>
+        <dd>{observatory.country}</dd>
+        <dt>Coordinates</dt>
+        <dd>{observatory.latitude}, {observatory.longitude}</dd>
+      </dl>
+      <p>{observatory.description}</p>
+      <a href={observatory.officialUrl}>Official observatory website</a>
+    </main>
+  </body>
+</html>
