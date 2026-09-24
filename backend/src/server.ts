@@ -1,0 +1,86 @@
+import { createServer } from 'node:http';
+import type { ServerResponse } from 'node:http';
+import { database } from './database.ts';
+import { listObservatories, findObservatory } from './observatories.ts';
+
+const host = process.env.HOST ?? '127.0.0.1';
+const port = Number(process.env.PORT ?? '3001');
+const frontendOrigin = process.env.FRONTEND_ORIGIN;
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error('PORT must be an integer between 1 and 65535');
+}
+if (!frontendOrigin || new URL(frontendOrigin).origin !== frontendOrigin) {
+  throw new Error('FRONTEND_ORIGIN must be an HTTP origin without a trailing slash');
+}
+
+function json(response: ServerResponse, status: number, body: unknown) {
+  response.writeHead(status);
+  response.end(JSON.stringify(body));
+}
+
+const server = createServer(async (request, response) => {
+  response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('Vary', 'Origin');
+  if (request.headers.origin === frontendOrigin) {
+    response.setHeader('Access-Control-Allow-Origin', frontendOrigin);
+  }
+
+  let pathname: string;
+  try {
+    pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+  } catch {
+    json(response, 400, { error: 'Invalid request' });
+    return;
+  }
+  const detail = /^\/api\/observatories\/([^/]+)$/.exec(pathname);
+  const databaseHealth = pathname === '/health/database' && process.env.NODE_ENV !== 'production';
+  const knownRoute = pathname === '/health' || databaseHealth ||
+    pathname === '/api/observatories' || detail;
+  if (!knownRoute) {
+    json(response, 404, { error: 'Not found' });
+    return;
+  }
+  if (request.method !== 'GET') {
+    response.setHeader('Allow', 'GET');
+    json(response, 405, { error: 'Method not allowed' });
+    return;
+  }
+
+  try {
+    if (pathname === '/health') {
+      json(response, 200, { status: 'ok' });
+    } else if (databaseHealth) {
+      await database.$queryRaw`SELECT 1`;
+      json(response, 200, { status: 'ok', database: 'ok' });
+    } else if (pathname === '/api/observatories') {
+      json(response, 200, await listObservatories());
+    } else if (detail) {
+      const slug = detail[1];
+      if (slug.length > 100 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+        json(response, 400, { error: 'Invalid observatory slug' });
+        return;
+      }
+      const observatory = await findObservatory(slug);
+      if (!observatory) {
+        json(response, 404, { error: 'Observatory not found' });
+        return;
+      }
+      json(response, 200, observatory);
+    }
+  } catch {
+    // Never return or log the raw Prisma error: it can contain connection details.
+    console.error('Database request failed.');
+    json(response, 503, { error: 'Database unavailable' });
+  }
+});
+
+server.listen(port, host, () => {
+  console.log('Observatory Live backend listening on http://' + host + ':' + port);
+});
+
+function shutdown() {
+  server.close(() => { void database.$disconnect(); });
+}
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);

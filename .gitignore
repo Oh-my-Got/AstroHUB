@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.astro/
+*.log
+
+.env
+.env.*
+!.env.example
+/backend/src/generated/
+
+# Local project documentation
+[Rr][Ee][Aa][Dd][Mm][Ee]*
+AGENTS.md
+/docs/
+.agents/
+.codex/
