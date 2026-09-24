@@ -6,7 +6,7 @@ The project is coursework for the module **Web Development and User Experience (
 
 ## Status
 
-V0.2 complete: PostgreSQL observatories via Prisma, backend catalogue API and static Astro detail pages.
+V0.3 complete: static public catalogue/detail pages, crawlable navigation and configurable SEO metadata.
 
 Validated stack:
 
@@ -111,3 +111,28 @@ Architecture decisions are recorded in `docs/DECISIONS.md`.
 `Web_Development_Coursework.docx`
 
 The coursework requires a frontend/backend web application with user session management, external API integration through the backend, responsive design, SEO, database communication and recognised UI/UX practices. The module outcomes also explicitly cover accessibility, usability testing and web security.
+
+## V0.3 rendering and SEO
+
+Open /observatories/ to browse the text catalogue. Production HTML works without JavaScript.
+Backend and PostgreSQL must run during a build; already-built pages do not require them.
+
+Set SITE_URL in frontend/.env to the real public HTTP(S) origin before publishing, then rebuild.
+Leave it blank locally: canonical is omitted, robots blocks crawling and the sitemap is empty.
+The .example domain used below is a test fixture only, not a deployment setting.
+
+From frontend/, with the backend running, verify both modes in PowerShell:
+
+```powershell
+npm run check
+$env:SITE_URL = 'https://observatory-live.example'
+npm run build
+node scripts/verify-seo.mjs https://observatory-live.example
+$env:SITE_URL = ''
+npm run build
+node scripts/verify-seo.mjs
+```
+
+The local-mode commands assume SITE_URL is also blank/absent in frontend/.env.
+After building, npm run preview serves the static output; stop backend and disable browser
+JavaScript to verify home -> catalogue -> detail navigation. Data updates require a new build.

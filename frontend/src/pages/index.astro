@@ -1,13 +1,17 @@
+---
+import PageHead from '../components/PageHead.astro';
+---
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Observatory Live</title>
+    <PageHead title="Observatory Live" description="Explore astronomical observatories, discover their locations and learn more through their official websites." />
+
+
   </head>
   <body>
     <main>
       <h1>Observatory Live</h1>
+      <p><a href="/observatories/">Browse observatories</a></p>
       {import.meta.env.DEV && (
         <section aria-labelledby="connection-heading">
           <h2 id="connection-heading">Development connection check</h2>

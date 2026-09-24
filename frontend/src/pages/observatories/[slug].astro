@@ -1,5 +1,6 @@
 ---
 import type { GetStaticPaths } from 'astro';
+import PageHead from '../../components/PageHead.astro';
 import { getObservatories } from '../../lib/observatories';
 import type { Observatory } from '../../lib/observatories';
 
@@ -17,13 +18,13 @@ const { observatory } = Astro.props;
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{observatory.name} | Observatory Live</title>
+    <PageHead title={observatory.name + " | Observatory Live"} description={observatory.description} />
+
+
   </head>
   <body>
     <main>
-      <a href="/">Observatory Live</a>
+      <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/observatories/">Observatory catalogue</a></nav>
       <h1>{observatory.name}</h1>
       <dl>
         <dt>Country</dt>

@@ -541,3 +541,31 @@ no PostgreSQL driver or credentials enter the frontend. Builds require backend/d
 fail visibly if unavailable, and must be repeated when core data changes. Generated detail pages
 remain readable without backend availability or client JavaScript.
 This is the minimal approach for V0.2; V0.3 rendering/SEO work remains unchecked.
+
+## ADR-020 — V0.3 static rendering and SEO
+
+**Status:** Accepted implementation decision, 2026-09-24.
+
+Keep Astro static output. Catalogue and detail pages load PostgreSQL-owned data only
+through the backend during build; detail routes use getStaticPaths. Builds fail on
+backend errors rather than silently rendering an empty catalogue. Rebuild when data changes.
+Already-built public pages and navigation work without the backend or browser JavaScript.
+
+PageHead centralizes titles, descriptions and canonical links. All HTML routes use trailing
+slashes. The plain-text catalogue provides crawlable links from the home page to every detail.
+This is navigation/SEO scope, not the card grid or visual shell planned in later tasks.
+
+SITE_URL in frontend/.env or the build environment specifies the public HTTP(S) origin.
+No deployment provider or real domain is selected. When unset, omit canonical links, add
+noindex/nofollow, disallow crawling in robots.txt and emit an empty sitemap.
+When set, canonical URLs and sitemap entries share Astro.site, robots.txt allows crawling
+and references the sitemap. Before publishing, set the real origin and rebuild.
+A build environment variable takes precedence over the local .env value.
+
+Generate robots.txt and sitemap.xml through Astro static file endpoints, with no new
+dependency. The sitemap lists home, catalogue and backend-sourced detail routes only.
+Reference: https://docs.astro.build/en/guides/endpoints/
+
+Verification: Astro check has zero diagnostics; production builds and the SEO output verifier
+pass with and without SITE_URL. Chrome with JavaScript disabled verified the full navigation
+path on the static preview while the backend was stopped.
