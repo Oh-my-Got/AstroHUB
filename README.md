@@ -6,7 +6,15 @@ The project is coursework for the module **Web Development and User Experience (
 
 ## Status
 
-V0.3 complete: static public catalogue/detail pages, crawlable navigation and configurable SEO metadata.
+Implemented baseline: V0.1–V0.3. V0.4 adds runtime observatory detail, known feed persistence/source links and request-time SEO.
+See [runtime startup and freshness](docs/V0_4_RUNTIME.md).
+V0.5 shared shell/navigation is implemented and verified; measured thresholds/fallback were approved by the user.
+See [shell verification](docs/V0_5_SHELL.md).
+
+Target architecture updated 2026-10-06 (later slices remain pending): static home with
+`#home`, `#explore`, `#observatories`; runtime SSR detail and `/account`; deferred React map,
+shared cards/aggregate reads, CSS aspect-ratio navigation and container-query density.
+V0.6 prerendered discovery and shared catalogue cards are implemented and verified; see [home verification](docs/V0_6_HOME.md). V0.7 observing conditions and persistent cache are implemented and verified; see [conditions verification](docs/V0_7_CONDITIONS.md). V0.8 deferred React/Leaflet map and responsive textual navigation are implemented and verified; see [map verification](docs/V0_8_MAP.md). Real account, favourites and live-feed status remain later work.
 
 Validated stack:
 
@@ -18,7 +26,7 @@ The package manager is npm and the ORM is Prisma. Map library, session implement
 
 ## Product concept
 
-The public site is centred around a vertically scrolling home document:
+The public site is centred around a semantic home document with native scrolling in the shared shell’s main:
 
 1. Hero section
 2. Interactive observatory map
@@ -36,7 +44,8 @@ The visual design uses a persistent star-field background. Hero-only planet artw
 - The map is enhanced by an accessible text alternative.
 - Mobile and wide layouts may expose the same capability differently.
 - No catalogue page autoplays many livestreams.
-- Public observatory content should be SEO-friendly and prerenderable.
+- Home is prerendered; detail core/metadata and account state use runtime SSR in the target architecture.
+- Shared shell has an auto-sized navigation row and one native-scroll main, with a short-height document-scroll fallback.
 - Sessions exist for meaningful user features, especially favourites.
 
 ## Planned repository structure
@@ -82,7 +91,8 @@ npm --prefix frontend run dev
 Open http://127.0.0.1:4321. The development page displays the backend connection result.
 The backend health endpoint is http://127.0.0.1:3001/health and returns {"status":"ok"}.
 Use 127.0.0.1 consistently: the backend permits the exact FRONTEND_ORIGIN from backend/.env.
-PUBLIC_BACKEND_URL in frontend/.env must match the backend address. Restart after environment changes.
+PUBLIC_BACKEND_URL in frontend/.env must match the backend address for the development check.
+BACKEND_URL is also required for server-only build/runtime core reads. Restart after environment changes.
 
 Verification:
 
@@ -104,7 +114,14 @@ V0.2 setup and database commands: [local database guide](docs/V0_2_SETUP.md). Ex
 ## Documentation
 
 The source of truth for product scope is `docs/PROJECT_SPEC.md`.
-Architecture decisions are recorded in `docs/DECISIONS.md`.
+Architecture decisions are recorded in `docs/DECISIONS.md` (current migration: ADR-021–024).
+
+Detailed contracts:
+
+- [Home](docs/HOME_PAGE_ARCHITECTURE.md)
+- [Navigation and shared scroll shell](docs/NAVIGATION_ARCHITECTURE.md)
+- [Runtime observatory detail](docs/OBSERVATORY_DETAIL_ARCHITECTURE.md)
+- [SSR account, Google and sessions](docs/ACCOUNT_ARCHITECTURE.md)
 
 ## Coursework source
 
@@ -112,7 +129,7 @@ Architecture decisions are recorded in `docs/DECISIONS.md`.
 
 The coursework requires a frontend/backend web application with user session management, external API integration through the backend, responsive design, SEO, database communication and recognised UI/UX practices. The module outcomes also explicitly cover accessibility, usability testing and web security.
 
-## V0.3 rendering and SEO
+## V0.3 rendering and SEO — implemented baseline before SSR migration
 
 Open /observatories/ to browse the text catalogue. Production HTML works without JavaScript.
 Backend and PostgreSQL must run during a build; already-built pages do not require them.
@@ -134,5 +151,6 @@ node scripts/verify-seo.mjs
 ```
 
 The local-mode commands assume SITE_URL is also blank/absent in frontend/.env.
-After building, npm run preview serves the static output; stop backend and disable browser
-JavaScript to verify home -> catalogue -> detail navigation. Data updates require a new build.
+These V0.3 instructions are historical static-build evidence. Current production startup
+uses npm run start and requires backend/PostgreSQL for runtime detail. Home/catalogue and
+sitemap remain build snapshots; detail changes require no rebuild. See [V0.4 runtime guide](docs/V0_4_RUNTIME.md).

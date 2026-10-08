@@ -1,0 +1,14 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import type { AccountState } from '../../lib/navigation';
+export const prerender = false;
+if (!import.meta.env.DEV) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+const kind = Astro.url.searchParams.get('account');
+const account: AccountState = kind === 'guest' ? { kind: 'guest' } : kind === 'authenticated' ? { kind: 'authenticated' } : { kind: 'unknown' };
+---
+<SiteLayout title="Shell verification fixture" description="Development-only shell fixture." noindex account={account} mainLabel="Shell test content">
+  <section id="account"><h1>Shell verification fixture</h1><p>Controlled account state: {account.kind}.</p><label for="fixture-input">Keyboard viewport fixture</label><input id="fixture-input" /></section>
+  <section id="favorites"><h2>Representative long content</h2>{Array.from({ length: 40 }, (_, index) => <p>Row {index + 1}: a long observatory description with source links and content that remains accessible through native scrolling. <a href="/#observatories">Browse observatories</a>.</p>)}</section>
+</SiteLayout>
+
+<style is:global>astro-dev-toolbar { display: none; }</style>

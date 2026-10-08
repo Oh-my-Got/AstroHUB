@@ -21,5 +21,45 @@ model Observatory {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  feeds       Feed[]
+  conditions  ConditionsCache?
+
   @@map("observatories")
+}
+
+// Known sources are core catalogue data. Availability belongs to later enrichment.
+enum FeedType {
+  video
+  image
+  external
+}
+
+model Feed {
+  id            Int         @id @default(autoincrement())
+  observatoryId Int         @map("observatory_id")
+  observatory   Observatory @relation(fields: [observatoryId], references: [id], onDelete: Cascade)
+  title         String      @db.VarChar(200)
+  provider      String      @db.VarChar(100)
+  type          FeedType
+  sourceUrl     String      @map("source_url")
+  embedRef      String?     @map("embed_ref")
+  enabled       Boolean     @default(true)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([observatoryId, sourceUrl])
+  @@map("feeds")
+}
+
+model ConditionsCache {
+  observatoryId Int @id @map("observatory_id")
+  observatory Observatory @relation(fields: [observatoryId], references: [id], onDelete: Cascade)
+  latitude Float
+  longitude Float
+  data Json?
+  fetchedAt DateTime? @map("fetched_at") @db.Timestamptz(3)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(3)
+  retryAt DateTime? @map("retry_at") @db.Timestamptz(3)
+  failures Int @default(0)
+  @@map("conditions_cache")
 }

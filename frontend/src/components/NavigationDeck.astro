@@ -1,0 +1,80 @@
+---
+import { navigationItems, accountLabels, type AccountState, type NavigationItem, type NavigationLocale } from '../lib/navigation';
+interface Props {
+  items?: NavigationItem[];
+  currentPath: string;
+  locale?: NavigationLocale;
+  account?: AccountState;
+}
+const { items = navigationItems, currentPath, locale = 'en', account = { kind: 'unknown' } } = Astro.props;
+const accountLabel = accountLabels[account.kind];
+const slots = items.length + 2;
+---
+<nav class="navigation-deck" aria-label="Primary navigation" lang={locale}>
+  <div class="navigation-query">
+    <div class="navigation-layout" style={`--deck-slot-count: ${slots}; --deck-primary-count: ${items.length}`}>
+      <a class="navigation-brand" href="/#home" aria-label="Observatory Live home" aria-current={currentPath === '/' ? 'page' : undefined}>
+        <svg class="brand-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="4" /><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-35 12 12)" /></svg>
+        <span class="brand-label">Observatory Live</span>
+      </a>
+      <ul class="navigation-links">
+        {items.map(item => <li><a href={item.href} aria-current={currentPath === item.href ? 'page' : undefined}>{item.label}</a></li>)}
+      </ul>
+      <a class="navigation-account" href="/account/" aria-label={accountLabel} data-account-state={account.kind} aria-current={currentPath === '/account' || currentPath === '/account/' ? 'page' : undefined}>
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4" /><path d="M4 22v-3a8 8 0 0 1 16 0v3" /></svg>
+        <span class="account-label">{accountLabel}</span>
+      </a>
+    </div>
+  </div>
+</nav>
+<style>
+  .navigation-deck { grid-area: deck; background: #101a30; border-block: 1px solid #667a9a; padding: .5rem max(1rem, env(safe-area-inset-right, 0px)) calc(.5rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px)); }
+  .navigation-query { container: navigation-deck / inline-size; inline-size: 100%; max-inline-size: 90rem; margin-inline: auto; }
+  .navigation-layout { --deck-item-gap: .75rem; --deck-region-gap: 1.5rem; --deck-padding: .75rem; --deck-font: 1rem; display: grid; grid-template-columns: repeat(var(--deck-slot-count), minmax(0, 1fr)); align-items: center; gap: var(--deck-item-gap); font-size: var(--deck-font); line-height: 1.5; }
+  .navigation-layout a { display: flex; align-items: center; justify-content: center; gap: .5rem; min-inline-size: 44px; min-block-size: 44px; padding: .25rem var(--deck-padding); box-sizing: border-box; text-align: center; color: #f1f5ff; text-decoration: none; border-radius: .4rem; overflow-wrap: anywhere; }
+  .navigation-layout a:hover { background: #263753; }
+  .navigation-layout a:focus-visible { outline: 3px solid #ffdb85; outline-offset: 2px; }
+  .navigation-layout a[aria-current="page"] { text-decoration: underline; text-underline-offset: .3em; font-weight: 700; }
+  .navigation-layout svg { flex: 0 0 24px; }
+  .navigation-brand, .navigation-account { min-inline-size: 0; flex-wrap: wrap; }
+  .navigation-links { grid-column: span var(--deck-primary-count); display: grid; grid-template-columns: repeat(var(--deck-primary-count), minmax(0, 1fr)); align-items: center; gap: var(--deck-item-gap); list-style: none; margin: 0; padding: 0; min-inline-size: 0; }
+  .navigation-links li { min-inline-size: 0; }
+  @supports (grid-template-columns: subgrid) { .navigation-links { grid-template-columns: subgrid; } }
+  /* Measured thresholds approved 2026-10-07; see NavigationDeck.measurements.md. */
+  @media (aspect-ratio < 1 / 1) {
+  @container navigation-deck (width < 62.5rem) { .navigation-layout { --deck-item-gap: .5rem; --deck-region-gap: 1rem; } }
+  @container navigation-deck (width < 61.5rem) { .navigation-layout { --deck-padding: .5rem; } }
+  @container navigation-deck (width < 59rem) { .brand-label { display: none; } }
+  @container navigation-deck (width < 23rem) { .account-label { display: none; } }
+  @container navigation-deck (width < 19rem) { .navigation-layout { --deck-font: .875rem; } }
+  @container navigation-deck (width < 18rem) {
+    .navigation-layout { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .navigation-links { grid-column: 1 / -1; grid-template-columns: repeat(var(--deck-primary-count), minmax(0, 1fr)); }
+  }
+  }
+  @media (min-aspect-ratio: 1 / 1) {
+    .navigation-deck { padding-block: calc(.5rem + env(safe-area-inset-top, 0px)) .5rem; }
+    .navigation-layout { grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr); column-gap: var(--deck-region-gap); }
+    .navigation-brand { justify-self: start; flex-wrap: nowrap; }
+    .navigation-account { justify-self: end; flex-wrap: nowrap; }
+    .navigation-links { grid-column: auto; grid-template-columns: repeat(var(--deck-primary-count), max-content); justify-self: center; }
+    @container navigation-deck (width < 48.25rem) { .navigation-layout { --deck-item-gap: .5rem; --deck-region-gap: 1rem; } }
+    @container navigation-deck (width < 46.75rem) { .navigation-layout { --deck-padding: .5rem; } }
+    @container navigation-deck (width < 44.25rem) { .brand-label { display: none; } }
+    @container navigation-deck (width < 36rem) { .account-label { display: none; } }
+    @container navigation-deck (width < 27.5rem) { .navigation-layout { --deck-font: .875rem; } }
+    @container navigation-deck (width < 25.5rem) {
+      .navigation-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: .5rem; }
+      .navigation-account { grid-column: 2; grid-row: 1; }
+      .navigation-links { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; justify-content: center; }
+      .navigation-links li { flex: 0 1 auto; }
+    }
+  }
+  @supports not (container-type: inline-size) {
+    .navigation-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .navigation-account { grid-column: 2; grid-row: 1; }
+    .navigation-links { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; justify-content: center; }
+    .brand-label, .account-label { display: inline; }
+  }
+  @media (forced-colors: active) { .navigation-layout a:focus-visible { outline-color: Highlight; } .navigation-deck { border-color: CanvasText; } }
+</style>

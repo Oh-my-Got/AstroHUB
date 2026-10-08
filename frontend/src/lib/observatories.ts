@@ -1,3 +1,5 @@
+import { getSecret } from 'astro:env/server';
+
 export interface Observatory {
   id: number;
   slug: string;
@@ -9,35 +11,94 @@ export interface Observatory {
   officialUrl: string;
 }
 
+export interface Feed {
+  id: number;
+  title: string;
+  provider: string;
+  type: 'video' | 'image' | 'external';
+  sourceUrl: string;
+  embedRef?: string | null;
+}
+
+export interface ObservatoryDetail extends Observatory {
+  feeds: Feed[];
+}
+
+function isPublicUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value !== value.trim()) return false;
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password;
+  } catch { return false; }
+}
+
+function isFeed(value: unknown): value is Feed {
+  if (!value || typeof value !== 'object') return false;
+  const feed = value as Record<string, unknown>;
+  return Number.isSafeInteger(feed.id) && Number(feed.id) > 0 &&
+    typeof feed.title === 'string' && !!feed.title.trim() &&
+    typeof feed.provider === 'string' && !!feed.provider.trim() &&
+    typeof feed.type === 'string' && ['video', 'image', 'external'].includes(feed.type) &&
+    isPublicUrl(feed.sourceUrl) &&
+    (feed.embedRef == null || typeof feed.embedRef === 'string');
+}
+
 function isObservatory(value: unknown): value is Observatory {
   if (!value || typeof value !== 'object') return false;
   const item = value as Record<string, unknown>;
-  if (!Number.isInteger(item.id) ||
+  if (!Number.isSafeInteger(item.id) || Number(item.id) <= 0 ||
       typeof item.slug !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug) ||
       typeof item.name !== 'string' || typeof item.country !== 'string' ||
       typeof item.description !== 'string' || typeof item.officialUrl !== 'string' ||
       typeof item.latitude !== 'number' || !Number.isFinite(item.latitude) || Math.abs(item.latitude) > 90 ||
       typeof item.longitude !== 'number' || !Number.isFinite(item.longitude) || Math.abs(item.longitude) > 180) return false;
-  try {
-    return ['https:', 'http:'].includes(new URL(item.officialUrl).protocol);
-  } catch {
-    return false;
-  }
+  return isPublicUrl(item.officialUrl);
 }
 
-// Called only by Astro frontmatter at build/dev render time; no database access here.
-export async function getObservatories(): Promise<Observatory[]> {
+export type ObservatoryResult =
+  | { status: 200; observatory: ObservatoryDetail }
+  | { status: 404 | 503 };
+
+export async function getObservatory(slug: string | undefined): Promise<ObservatoryResult> {
+  if (!slug || slug.length > 100 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    return { status: 404 };
+  }
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<ObservatoryResult>(resolve => {
+    timer = setTimeout(() => {
+      resolve({ status: 503 });
+      controller.abort();
+    }, 8000);
+  });
+  async function load(): Promise<ObservatoryResult> {
+    try {
+      const base = getSecret('BACKEND_URL');
+      if (!base) return { status: 503 };
+      const response = await fetch(new URL('/api/observatories/' + slug, base), {
+        signal: controller.signal,
+        cache: 'no-store',
+        redirect: 'error',
+      });
+      if (response.status === 404) return { status: 404 };
+      if (!response.ok) return { status: 503 };
+      const data: unknown = await response.json();
+      if (!isObservatory(data) || !('feeds' in data) || !Array.isArray(data.feeds) ||
+          !data.feeds.every(isFeed) || new Set(data.feeds.map(feed => feed.id)).size !== data.feeds.length ||
+          data.slug !== slug ||
+          !data.name.trim() || !data.country.trim() || !data.description.trim()) {
+        return { status: 503 };
+      }
+      return { status: 200, observatory: data as ObservatoryDetail };
+    } catch {
+      return { status: 503 };
+    }
+  }
   try {
-    const base = import.meta.env.BACKEND_URL;
-    if (!base) throw new Error();
-    const response = await fetch(new URL('/api/observatories', base), {
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) throw new Error();
-    const data: unknown = await response.json();
-    if (!Array.isArray(data) || !data.every(isObservatory)) throw new Error();
-    return data;
-  } catch {
-    throw new Error('Cannot load observatories from the backend. Check BACKEND_URL, the backend, and PostgreSQL.');
+    // Bound both headers and body parsing; abort also releases the upstream request.
+    return await Promise.race([load(), deadline]);
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
   }
 }

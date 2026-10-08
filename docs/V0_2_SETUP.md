@@ -1,5 +1,8 @@
 # V0.2 local database setup
 
+> Historical V0.2 setup and current static baseline. The target runtime migration is
+> tracked in WORKPLAN V0.3a and ADR-023; getStaticPaths below is not the future detail contract.
+
 ## Prerequisites
 
 Node.js 22.18+ x64 and local PostgreSQL. Create an empty database named

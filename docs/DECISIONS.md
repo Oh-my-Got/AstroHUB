@@ -287,6 +287,8 @@ Frontend uses feed renderer/adapters rather than a single `youtube_url` field.
 
 ## ADR-010 — Home is a normal vertical document
 
+> Current applicability (2026-10-06): Clarified by ADR-022: native scrolling uses main, with document-scroll accessibility fallback.
+
 **Status:** Accepted
 
 ### Context
@@ -341,6 +343,8 @@ Hero assets can be independently optimized/reflowed/removed at narrow sizes.
 
 ## ADR-012 — Responsive navigation changes position by layout width
 
+> Current applicability (2026-10-06): Superseded by ADR-022: aspect-ratio placement and container-query density.
+
 **Status:** Accepted
 
 ### Decision
@@ -363,6 +367,8 @@ Top navigation uses wide horizontal space well; bottom navigation improves thumb
 ---
 
 ## ADR-013 — Tablet is not a separate hardcoded device mode
+
+> Current applicability (2026-10-06): Clarified by ADR-022: navigation placement uses aspect ratio; density/content fit remain separate.
 
 **Status:** Accepted
 
@@ -401,6 +407,8 @@ The text list and map must share the same source data to avoid divergence.
 ---
 
 ## ADR-015 — No autoplay stream catalogue
+
+> Current applicability (2026-10-06): Tightened by ADR-023: detail players require explicit activation.
 
 **Status:** Accepted
 
@@ -475,14 +483,17 @@ The following decisions are intentionally unresolved:
 - [x] ORM/query layer: Prisma (ADR-019)
 - [ ] Runtime validation library
 - [ ] Session library/store
-- [ ] Map library
+- [x] Map library: Leaflet 1.9.4 (ADR-026, user-approved 2026-10-07)
 - [ ] Exact cache tables/schema
 - [ ] Deployment platform
-- [ ] Final breakpoint
+- [ ] Measured navigation density thresholds and short-height fallback (placement fixed by ADR-022)
 - [ ] Final observatory list
 - [ ] Final provider list
 - [ ] Whether MPC is retained
-- [ ] Whether a complex island needs React/Svelte
+- [x] React for the deferred home map (ADR-021); other islands require justification
+- [ ] SSR adapter/runtime
+- [ ] Session TTL, rotation interval and recent-authentication window
+- [x] Independent bounded provider-cache refresh mechanism (ADR-025, user-approved 2026-10-07)
 
 When each is resolved, add an ADR instead of silently editing this list.
 
@@ -511,6 +522,8 @@ The health request and its success/failure status are development-only.
 This does not select a deployment target or any later database/session integration.
 
 ## ADR-019 — Prisma for the PostgreSQL catalogue
+
+> Current applicability (2026-10-06): Rendering subsection superseded by ADR-023; Prisma decision remains accepted.
 
 **Status:** Accepted by the user on 2026-09-23.
 
@@ -544,6 +557,8 @@ This is the minimal approach for V0.2; V0.3 rendering/SEO work remains unchecked
 
 ## ADR-020 — V0.3 static rendering and SEO
 
+> Current applicability (2026-10-06): Rendering/catalogue-route provisions superseded by ADR-021 and ADR-023; retained as V0.3 implementation history.
+
 **Status:** Accepted implementation decision, 2026-09-24.
 
 Keep Astro static output. Catalogue and detail pages load PostgreSQL-owned data only
@@ -569,3 +584,182 @@ Reference: https://docs.astro.build/en/guides/endpoints/
 Verification: Astro check has zero diagnostics; production builds and the SEO output verifier
 pass with and without SITE_URL. Chrome with JavaScript disabled verified the full navigation
 path on the static preview while the backend was stopped.
+
+
+## ADR-021 — Static home, shared cards and aggregate reads
+
+**Status:** Accepted target architecture, 2026-10-06; implementation pending.
+
+### Context
+
+HOME_PAGE_ARCHITECTURE.md replaces the separate catalogue destination and defines resource/data ownership.
+
+### Decision
+
+Prerender `/` with `#home`, `#explore`, `#observatories`, complete text navigation and grid.
+Use one public embedded dataset and a near-viewport React map island. Home/account share
+presentation-only Grid/Card. Page owners aggregate cache and favourite reads; no per-card
+fetch, polling or provider fan-out. Home cache reads do not refresh providers. Preserve
+safe returnTo/hash and pending desired favourite state through authentication.
+
+### Alternatives considered
+
+Separate catalogue page, eager map, per-card requests and duplicate favourite-card components.
+
+### Reason
+
+Keeps crawlable HTML, predictable resource loading and constant request count as cards grow.
+
+### Consequences
+
+Replace links to the legacy catalogue with `/#observatories` and redirect its old URL.
+Home catalogue changes require rebuild; cache enrichment is optional at build. Keep private
+data outside shared build/cache. Independent cache refresh mechanism remains to be selected
+without introducing unapproved worker infrastructure. Supersedes ADR-020's catalogue-route provision.
+
+## ADR-022 — CSS navigation and one native scroll root
+
+**Status:** Accepted synchronization decision, 2026-10-06; V0.5 implemented and verified, measured values approved by the user 2026-10-07.
+
+### Context
+
+New navigation contract separates placement from density; page contracts previously mixed
+fixed deck insets/document scrolling with an auto-sized shell.
+
+### Decision
+
+Use viewport aspect ratio for placement: width >= height is top/wide, portrait is bottom.
+Use named inline-size container queries for density, in one DOM with no responsive JS.
+Follow the ordered density states, wide geometric centre, portrait equal slots and 44px targets.
+
+Adopt the navigation document's preferred viewport-height Grid shell. Deck occupies an
+auto row; main occupies `minmax(0, 1fr)` and is the only native scroll root. Give main an
+accessible name, keyboard scrolling and skip link. Count safe areas once. A measured CSS
+short-height fallback restores common document scrolling, retaining placement and logical
+focus order, when deck leaves too little height. Never run two page scroll roots at once.
+Only home may use proximity snap; detail/account use none. Anchors target the active root
+without doubling deck offsets. Section content grows freely.
+
+### Alternatives considered
+
+Width-based placement, JS density, duplicated DOM, fixed deck with approximate spacers,
+and document scrolling as the default on all routes.
+
+### Reason
+
+Auto sizing handles wrapped navigation without runtime measurement or hidden content and
+provides one shared scroll contract for all pages.
+
+### Consequences
+
+Supersedes ADR-012 and clarifies ADR-010/013. Measure density/height thresholds rather than
+inventing numbers. Verify direct anchors, back/history, no-JS, keyboard, safe areas, long
+content, 200% text zoom and 400% page zoom. Fixed means persistent in the shell, not a CSS
+fixed overlay with guessed height. Fallback accessibility takes priority over persistence.
+### Approved measured values — 2026-10-07
+
+The user approved the measured navigation density and height fallback values after V0.5
+implementation and browser verification. Query thresholds D1–D5 are 48.25 / 46.75 / 44.25 /
+36 / 27.5rem for wide, and 62.5 / 61.5 / 59 / 23 / 19rem for portrait. Structural reflow
+starts below 25.5rem wide and 18rem portrait. At viewport height <=36rem, document scroll
+replaces main scroll without changing placement or density rules. These are measured project
+values, not device breakpoints or WCAG prescriptions. Measurements and rationale are in
+[NavigationDeck.measurements.md](../frontend/src/components/NavigationDeck.measurements.md);
+acceptance evidence is in [V0_5_SHELL.md](V0_5_SHELL.md).
+
+
+## ADR-023 — Runtime detail core and activation-only media
+
+**Status:** Accepted target architecture, 2026-10-06; implementation pending.
+
+### Context
+
+OBSERVATORY_DETAIL_ARCHITECTURE.md requires new/updated observatory records to be available without rebuild.
+
+### Decision
+
+SSR `/observatories/[slug]` with `prerender = false`, no `getStaticPaths`, compatible SSR
+adapter and bounded backend core loading. Invalid/missing slug is 404; unavailable or
+invalid core is 503; optional enrichment failure preserves 200. Render core and metadata
+before independent weather/status/session enhancement. Load player/SDK/iframe/media only
+after explicit activation; no scroll/hover/idle/preconnect shortcut. Keep known source links.
+
+### Alternatives considered
+
+Static detail generation, client-only core fetching and awaiting all providers before HTML.
+
+### Reason
+
+Request-time core stays current while optional provider latency cannot delay the page.
+
+### Consequences
+
+Supersedes ADR-019's rendering subsection and ADR-020's static-detail strategy; tightens
+ADR-015. Home stays prerendered. Runtime detail now depends on backend/database availability.
+Retain SITE_URL/trailing-slash/canonical policy; generate detail metadata per request,
+noindex errors and exclude account from sitemap. Detail URLs may be listed from the public
+catalogue independently of prerendering; document sitemap refresh policy during migration.
+Runtime choice approved by the user on 2026-10-07: the existing official @astrojs/node
+adapter in standalone mode. Astro and the Node backend run as separate processes; this
+does not select a deployment host or session implementation. Runtime startup and catalogue
+freshness policy are documented in V0_4_RUNTIME.md. V0.3 checks remain historical evidence.
+
+## ADR-024 — Unified SSR account, Google identity and revocable sessions
+
+**Status:** Accepted target architecture, 2026-10-06; implementation pending.
+
+### Context
+
+ACCOUNT_ARCHITECTURE.md replaces separate account pages and expands login scope to Google.
+
+### Decision
+
+SSR `/account` with `#account` and `#favorites` in both anonymous/authenticated states.
+Password login/register and Google login/linking share this page. Identify Google by verified
+unique sub, never auto-link by email. Permit setting only the first password for Google-only
+users after recent authentication. Use verified OIDC flow with PKCE/state/nonce and explicit intent.
+
+Store hashed opaque session tokens server-side, with finite month-scale expiry, atomic
+rotation and lineage-wide revocation. POST logout and account forms work without JS;
+CSRF/ownership checks and private/no-store responses are mandatory. Session-store failure
+returns 503 rather than anonymous. Fetch owner-scoped favourites in one JOIN/aggregate
+plus optional cache batch; shared cards never call providers. Removal is idempotent with
+rollback/focus recovery; 401 clears stale personal presentation.
+
+### Alternatives considered
+
+Separate account routes, client session bootstrap, auto-link by email and self-contained
+long-lived tokens without server revocation.
+
+### Reason
+
+One server-rendered source of account truth supports usable no-JS forms, meaningful
+favourites and explicit ownership of linked identities.
+
+### Consequences
+
+Google is in scope; other social providers, recovery/reset, account merge, Google unlink/
+replacement and device-management UI remain excluded. Library/store and numerical session
+TTL/rotation/recent-authentication settings remain open and must be recorded before code.
+Acceptance tests include OAuth replay/conflict, session rotation/logout races, no-JS forms,
+aggregate query counts, mutation rollback and safe returnTo/pending intent.
+## ADR-025 — V0.7 persistent conditions cache and bounded in-process refresh
+
+**Status:** Accepted by the user on 2026-10-07 before implementation.
+
+Use a timer in the existing Node backend: initial cycle at startup, then every 15 minutes. Each non-overlapping cycle processes at most 20 observatories sequentially, continuing from the last ID and wrapping after the final batch. No queues, worker service or infrastructure dependency. A single backend instance owns this mechanism; a future multi-instance deployment needs coordination before enabling multiple timers.
+
+Persist normalized weather, coordinates, retrieval/expiry timestamps and failed-attempt backoff in PostgreSQL. Weather freshness is 15 minutes after successful retrieval, consistent with the provider's [15-minute current model data](https://open-meteo.com/en/docs). Preserve the model's valid time independently from retrieval time; describe the data as modelled weather. Failure never advances successful timestamps; retain valid stale data with its original time. Use 5/10/20/30-minute failure cooldown and per-observatory single-flight shared by detail and timer. Changed coordinates invalidate old cache.
+
+`GET /api/observatories/:slug/conditions` may refresh expired/missing data. `GET /api/conditions/cache` is an aggregate read of existing cache only and never calls providers. Astro build may read that optional cache once; browser gallery reads it once near visibility and patches enrichment fields only. Core detail SSR does not await weather. Tests disable the startup timer and use controlled providers; `CONDITIONS_REFRESH=disabled` disables only the timer for local diagnostics.
+
+[Open-Meteo terms](https://open-meteo.com/en/terms) permit educational/non-commercial use with attribution and rate limits. Display provider attribution and CC BY 4.0. A full timer consumes at most 1,920 requests/day before cache hits; repeated detail calls share fresh data/backoff. No live-feed provider integration is included.
+## ADR-026 — V0.8 Leaflet map inside the deferred React island
+
+**Status:** Accepted by the user on 2026-10-07 before implementation.
+
+Use stable Leaflet 1.9.4 with the official Astro React integration. React owns island lifecycle and controls; Leaflet is imported only after the near-Explore trigger. No React-Leaflet wrapper or clustering dependency is needed. Read the existing embedded public catalogue once; never request coordinates again or duplicate the dataset in island props.
+
+Use public OpenStreetMap raster tiles with visible attribution, browser-default caching/referrer behaviour and no tile prefetch/offline download. [Leaflet stable release](https://leafletjs.com/download.html) and [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/) were checked on 2026-10-07. Automated tests intercept tiles locally, including error cases, rather than exercising public servers with pan/zoom bots.
+
+Keep ordinary prerendered location/detail links outside the island. Narrow layouts show a visible list; wide layouts retain native disclosure. Disable scroll-wheel zoom and default touch dragging so the map does not capture page scroll. Explicit interaction controls enable drag/pinch/keyboard panning; Escape disables interaction. Controls have accessible names and visible focus; motion is disabled. Nearby markers can share a safe DOM popup containing all detail links and an explicit zoom action. Library, hydration or tile failure remains local to the map.

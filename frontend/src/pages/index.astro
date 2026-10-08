@@ -1,46 +1,48 @@
 ---
-import PageHead from '../components/PageHead.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import ExploreMap from '../components/ExploreMap.astro';
+import LocationNavigation from '../components/LocationNavigation.astro';
+import ObservatoryGrid from '../components/ObservatoryGrid.astro';
+import { getBuildCatalogue } from '../lib/build-catalogue';
+import { serializeCatalogue } from '../lib/catalogue';
+export const prerender = true;
+const observatories = await getBuildCatalogue();
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <PageHead title="Observatory Live" description="Explore astronomical observatories, discover their locations and learn more through their official websites." />
-
-
-  </head>
-  <body>
-    <main>
-      <h1>Observatory Live</h1>
-      <p><a href="/observatories/">Browse observatories</a></p>
-      {import.meta.env.DEV && (
-        <section aria-labelledby="connection-heading">
-          <h2 id="connection-heading">Development connection check</h2>
-          <p id="connection-status" role="status">Checking backend connection…</p>
-          <noscript>Enable JavaScript to check the backend connection.</noscript>
-        </section>
-      )}
-    </main>
-    <script>
-      const status = document.getElementById('connection-status');
-      if (status) {
-        try {
-          const base = import.meta.env.PUBLIC_BACKEND_URL;
-          if (!base) throw new Error('Missing backend URL');
-          const response = await fetch(new URL('/health', base), {
-            signal: AbortSignal.timeout(5000),
-            cache: 'no-store',
-          });
-          if (!response.ok) throw new Error('Health request failed');
-          const health: unknown = await response.json();
-          if (typeof health !== 'object' || health === null ||
-              !('status' in health) || health.status !== 'ok') {
-            throw new Error('Invalid health response');
-          }
-          status.textContent = 'Backend connected.';
-        } catch {
-          status.textContent = 'Backend unavailable. Check the server and local environment configuration, then reload.';
-        }
-      }
-    </script>
-  </body>
-</html>
+<SiteLayout title="Observatory Live — Explore observatories" description="Discover observatories, browse their known sources and explore each observatory's details." mainLabel="Observatory discovery" home>
+  <section id="home" class="home-section" aria-labelledby="home-title">
+    <div class="section-inner hero">
+      <div><p class="eyebrow">A window into the night sky</p><h1 id="home-title">Explore the world’s observatories</h1><p>Find places built to study the universe. Discover their locations and follow known sources from each observatory’s detail page.</p><div class="hero-links"><a class="primary-link" href="#explore">Explore locations</a><a href="#observatories">Browse all observatories</a></div></div>
+      <img class="hero-art" src="/images/hero-planets.svg" alt="" width="640" height="520" loading="eager" fetchpriority="high" />
+    </div>
+  </section>
+  <section id="explore" class="home-section" aria-labelledby="explore-title">
+    <div class="section-inner"><p class="eyebrow">Choose a destination</p><h2 id="explore-title">Explore</h2><p>Explore the world map or choose an observatory from the location list. Every destination has a detail page with known source links.</p>
+      <ExploreMap />
+      <LocationNavigation observatories={observatories} />
+      <p><a href="#observatories">Browse the full catalogue</a></p>
+    </div>
+  </section>
+  <section id="observatories" class="home-section" aria-labelledby="catalogue-title">
+    <div class="section-inner"><p class="eyebrow">Discover and follow</p><h2 id="catalogue-title">Observatories</h2><p>All {observatories.length} public observatories. Known source types are listed below; live availability is unknown. Conditions show the last available weather cache, when present.</p><ObservatoryGrid observatories={observatories} /><p data-gallery-notice role="status"></p><button type="button" data-gallery-retry hidden>Retry cached conditions</button></div>
+  </section>
+  <script is:inline type="application/json" id="observatory-catalogue" set:html={serializeCatalogue(observatories)} />
+</SiteLayout>
+<script>
+  import {mountGalleryConditions} from '../lib/conditions-controller';
+  const gallery=document.querySelector<HTMLElement>('#observatories');
+  if(gallery)mountGalleryConditions(gallery);
+</script>
+<style>
+  .home-section { min-block-size: 100%; display: grid; align-content: center; padding: clamp(1.5rem, 4vw, 3rem) max(1rem, env(safe-area-inset-right, 0px)) clamp(1.5rem, 4vw, 3rem) max(1rem, env(safe-area-inset-left, 0px)); scroll-snap-align: start; }
+  .section-inner { inline-size: 100%; max-inline-size: 70rem; margin-inline: auto; }
+  .hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 4vw, 3rem); align-items: center; }
+  h1 { font-size: clamp(2rem, 5vw, 4rem); margin-block: .5rem 1rem; }
+  h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); margin-block: .5rem 1rem; }
+  .eyebrow { color: #ffdf9c; }
+  .hero-art { inline-size: 100%; block-size: auto; pointer-events: none; }
+  .hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-block-start: 1.5rem; }
+  .primary-link { padding: .75rem 1rem; border: 1px solid #aad4ff; border-radius: .5rem; background: #294567; }
+  @media (max-aspect-ratio: 1 / 1) { .hero { grid-template-columns: minmax(0, 1fr); } .hero-art { max-inline-size: 28rem; justify-self: center; } }
+  @media (max-height: 36rem) { .home-section { min-block-size: min(48rem, 80svh); scroll-snap-align: none; } }
+  @media (prefers-reduced-motion: reduce) { .home-section { scroll-snap-align: none; } }
+</style>

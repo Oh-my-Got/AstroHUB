@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { defineConfig } from 'astro/config';
+import node from '@astrojs/node';
+import react from '@astrojs/react';
 
 const envFile = new URL('.env', import.meta.url);
 if (existsSync(envFile)) loadEnvFile(envFile);
@@ -19,7 +21,9 @@ if (configuredSite) {
 }
 
 export default defineConfig({
+  integrations: [react()],
   output: 'static',
+  adapter: node({ mode: 'standalone' }),
   site,
   trailingSlash: 'always',
   server: { host: '127.0.0.1', port: 4321 },

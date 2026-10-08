@@ -1,39 +1,43 @@
 ---
-import type { GetStaticPaths } from 'astro';
-import PageHead from '../../components/PageHead.astro';
-import { getObservatories } from '../../lib/observatories';
-import type { Observatory } from '../../lib/observatories';
+import DetailConditions from '../../components/DetailConditions.astro';
+import FeedsList from '../../components/FeedsList.astro';
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import { getObservatory } from '../../lib/observatories';
 
-export const getStaticPaths = (async () => {
-  const observatories = await getObservatories();
-  return observatories.map(observatory => ({
-    params: { slug: observatory.slug },
-    props: { observatory },
-  }));
-}) satisfies GetStaticPaths;
+export const prerender = false;
 
-interface Props { observatory: Observatory }
-const { observatory } = Astro.props;
+const result = await getObservatory(Astro.params.slug);
+Astro.response.status = result.status;
+Astro.response.headers.set('Cache-Control', 'no-store');
+const observatory = result.status === 200 ? result.observatory : undefined;
+const title = observatory?.name ?? (result.status === 404
+  ? 'Observatory not found' : 'Observatory temporarily unavailable');
+const description = observatory?.description ?? (result.status === 404
+  ? 'This observatory could not be found. Browse the catalogue to find an observatory.'
+  : 'Observatory information is temporarily unavailable. Please try again shortly.');
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <PageHead title={observatory.name + " | Observatory Live"} description={observatory.description} />
+<SiteLayout title={title + ' | Observatory Live'} description={description} noindex={!observatory} canonicalPath={observatory ? `/observatories/${observatory.slug}/` : undefined} mainLabel="Observatory detail">
+      <nav aria-label="Breadcrumb">
+        <a href="/">Home</a> / <a href="/#observatories">Observatory catalogue</a>
+      </nav>
+      <h1>{title}</h1>
+      {observatory ? (
+        <>
+          <dl>
+            <dt>Country</dt><dd>{observatory.country}</dd>
+            <dt>Coordinates</dt><dd>{observatory.latitude}, {observatory.longitude}</dd>
+          </dl>
+          <p>{observatory.description}</p>
+          <a href={observatory.officialUrl}>Official observatory website</a>
+          <DetailConditions slug={observatory.slug} />
+          <FeedsList feeds={observatory.feeds} />
+        </>
+      ) : (
+        <>
+          <p>{description}</p>
+          {result.status === 503 && <p><a href={Astro.url.pathname}>Try again</a></p>}
+          <p><a href="/#observatories">Browse observatories</a></p>
+        </>
+      )}
 
-
-  </head>
-  <body>
-    <main>
-      <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/observatories/">Observatory catalogue</a></nav>
-      <h1>{observatory.name}</h1>
-      <dl>
-        <dt>Country</dt>
-        <dd>{observatory.country}</dd>
-        <dt>Coordinates</dt>
-        <dd>{observatory.latitude}, {observatory.longitude}</dd>
-      </dl>
-      <p>{observatory.description}</p>
-      <a href={observatory.officialUrl}>Official observatory website</a>
-    </main>
-  </body>
-</html>
+</SiteLayout>

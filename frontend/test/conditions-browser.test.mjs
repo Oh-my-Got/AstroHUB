@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdirSync} from 'node:fs';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const browser=await chromium.launch({channel:'chrome',headless:true});
+const base=process.env.CONDITIONS_TEST_URL||'http://127.0.0.1:4322';
+const now=Date.now();const weather={source:'Open-Meteo',observedAt:new Date(now-60000).toISOString(),temperatureC:7,humidityPercent:null,cloudCoverPercent:77,windSpeedKmh:12};
+const fresh={state:'success',data:weather,fetchedAt:new Date(now).toISOString(),expiresAt:new Date(now+900000).toISOString()};
+const stale={...fresh,data:{...weather,observedAt:new Date(now-1860000).toISOString()},state:'stale',fetchedAt:new Date(now-1800000).toISOString(),expiresAt:new Date(now-900000).toISOString()};
+const wait=async predicate=>{for(let i=0;i<100;i++){if(await predicate())return;await new Promise(r=>setTimeout(r,25));}throw new Error('Timed out');};
+try{
+ const context=await browser.newContext({viewport:{width:1280,height:800}});const page=await context.newPage();let requests=0,release;
+ await page.route('**/api/conditions/cache/',async route=>{
+  requests++;await new Promise(r=>{release=r;});
+  const ids=await page.locator('.observatory-card').evaluateAll(cards=>cards.map(c=>c.dataset.observatoryId));
+  await route.fulfill({json:{[ids[0]]:fresh,[ids[1]]:{state:'success',data:{cloudCoverPercent:'bad'}},999999:fresh}});
+ });
+ await page.goto(base+'/');await page.waitForTimeout(300);assert.equal(requests,0,'Hero-only visit avoids cache fetch');
+ await page.getByRole('link',{name:'Observatories',exact:true}).click();await wait(()=>requests===1);
+ const initialCount=await page.locator('.observatory-card').count();
+ await page.evaluate(()=>{window.card=document.querySelector('.observatory-card');window.favorite=window.card.querySelector('.favorite-placeholder');window.favorite.dataset.personal='saved';window.focusLink=window.card.querySelector('a');window.focusLink.focus();});
+ release();await wait(async()=>await page.locator('.observatory-card').first().locator('[data-condition-field=cloudCoverPercent]').textContent()==='77 %');
+ assert.ok(await page.evaluate(()=>window.card===document.querySelector('.observatory-card')&&window.favorite===window.card.querySelector('.favorite-placeholder')&&window.favorite.dataset.personal==='saved'&&document.activeElement===window.focusLink));
+ assert.equal(await page.locator('.observatory-card').count(),initialCount);assert.equal(await page.locator('.observatory-card').first().locator('[data-condition-field=humidityPercent]').textContent(),'Unknown');
+ await page.getByRole('link',{name:'Observatory Live home',exact:true}).click();await page.getByRole('link',{name:'Observatories',exact:true}).click();await page.waitForTimeout(200);assert.equal(requests,1,'Repeated intersection does not refetch');
+ mkdirSync('test-results',{recursive:true});await page.locator('.observatory-card').first().locator('.conditions-summary').scrollIntoViewIfNeeded();await page.screenshot({path:'test-results/conditions-gallery.png'});
+ await context.close();
+ const failureContext=await browser.newContext();const failed=await failureContext.newPage();let retries=0;
+ await failed.route('**/api/conditions/cache/',async route=>{retries++;if(retries===1)await route.fulfill({status:503,json:{error:'unavailable'}});else{const id=await failed.locator('.observatory-card').first().getAttribute('data-observatory-id');await route.fulfill({json:{[id]:stale}});}});
+ await failed.goto(base+'/#observatories');await failed.locator('[data-gallery-retry]').waitFor({state:'visible'});assert.ok(await failed.locator('.observatory-card').count());await failed.locator('[data-gallery-retry]').click();await wait(async()=>await failed.locator('.observatory-card').first().locator('.conditions-summary').getAttribute('data-conditions-state')==='stale');assert.equal(retries,2);await failureContext.close();
+ const detail=await browser.newContext({viewport:{width:375,height:812}});const dp=await detail.newPage();let detailMode='success',detailCalls=0;
+ await dp.route('**/api/observatories/paranal/conditions/',async route=>{detailCalls++;if(detailMode==='failure')await route.fulfill({status:503,json:{error:'Unavailable'}});else if(detailMode==='malformed')await route.fulfill({json:{state:'success',data:{cloudCoverPercent:0}}});else if(detailMode==='unavailable')await route.fulfill({json:{state:'unavailable',data:null,fetchedAt:null,expiresAt:null}});else await route.fulfill({json:detailMode==='stale'?stale:fresh});});
+ await dp.goto(base+'/observatories/paranal/');await dp.locator('.detail-conditions [data-condition-field=cloudCoverPercent]').getByText('77 %',{exact:true}).waitFor();assert.ok(await dp.getByRole('link',{name:/Open source:/}).count());
+ assert.equal(await dp.locator('iframe,video').count(),0);assert.ok(await dp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ detailMode='stale';await dp.getByRole('button',{name:'Update conditions',exact:true}).click();await wait(async()=>await dp.locator('.detail-conditions .conditions-summary').getAttribute('data-conditions-state')==='stale');assert.equal(await dp.locator('[data-condition-time=observedAt]').textContent(),stale.data.observedAt);
+ detailMode='failure';await dp.getByRole('button',{name:'Update conditions',exact:true}).click();await dp.locator('[data-conditions-notice]').getByText(/Unable to update/).waitFor();assert.equal(await dp.locator('.detail-conditions [data-condition-field=cloudCoverPercent]').textContent(),'77 %');
+ await dp.screenshot({path:'test-results/conditions-detail.png'});
+ await dp.reload();detailMode='malformed';await dp.reload();await wait(async()=>await dp.locator('.detail-conditions .conditions-summary').getAttribute('data-conditions-state')==='unavailable');assert.ok(await dp.locator('h1').textContent());assert.ok(await dp.getByRole('link',{name:/Open source:/}).count());
+ detailMode='unavailable';await dp.reload();await wait(async()=>await dp.locator('.detail-conditions .conditions-summary').getAttribute('data-conditions-state')==='unavailable');await detail.close();
+ const nojs=await browser.newContext({javaScriptEnabled:false});const np=await nojs.newPage();await np.goto(base+'/observatories/paranal/');assert.ok(await np.getByText(/Enable JavaScript to load weather/).count());assert.equal(await np.getByRole('button',{name:'Update conditions'}).count(),0);await nojs.close();
+ console.log('PASS conditions browser: deferred single aggregate read, explicit retry, partial/malformed data, card/focus/personal DOM preservation, detail success/stale/unavailable/failure, attribution/timestamps and no-JS core.');
+}finally{await browser.close();}

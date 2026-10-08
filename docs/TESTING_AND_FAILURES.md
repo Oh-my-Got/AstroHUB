@@ -2,6 +2,11 @@
 
 This document defines expected behaviour before implementation details are allowed to decide it accidentally.
 
+The target architecture is specified by [Home](HOME_PAGE_ARCHITECTURE.md),
+[Navigation](NAVIGATION_ARCHITECTURE.md), [Observatory detail](OBSERVATORY_DETAIL_ARCHITECTURE.md)
+and [Account](ACCOUNT_ARCHITECTURE.md). ADR-021–024 reconcile these contracts.
+These are implementation requirements, not evidence of completed implementation.
+
 ## 1. Principle
 
 A dependency failure should remove only the functionality that truly depends on that dependency.
@@ -24,8 +29,8 @@ Stable catalogue content is more important than optional enrichment.
 | Real player fails | detail page remains | provider/player unavailable + source link if appropriate |
 | Session expires | all public content | re-login state for private action |
 | Favourite mutation fails | page remains | local error + optimistic rollback |
-| Backend offline | prerendered public content where available | dynamic widgets unavailable |
-| PostgreSQL offline | already generated public pages may survive | runtime DB features unavailable |
+| Backend offline | built home remains usable | runtime detail core returns 503; account dependency failure is 503 |
+| PostgreSQL offline | built home survives; no false existence claims | runtime core/store dependency returns 503, never 404/anonymous/empty |
 | JavaScript disabled | public text/navigation links | no interactive map/widgets; readable core |
 | Slow network | public HTML first | delayed/lazy optional media |
 
@@ -79,7 +84,7 @@ Do not use one generic "error" state if it changes the meaning of the domain.
 
 ## 5. Cache testing
 
-For each cached integration test:
+For detail enrichment / independent provider-refresh paths test the cases below. Home/account cache-only reads must never trigger provider refresh, including on missing or stale cache.
 
 ### Fresh hit
 
@@ -227,9 +232,9 @@ Expected unavailable enhancements:
 
 - interactive map;
 - dynamic conditions/live status;
-- some session interactions depending on implementation.
+- optimistic account enhancement; basic account forms/removal/Google flow must still work.
 
-The exact baseline may evolve, but public core content must remain meaningful.
+Account SSR, password login/register, Google flow, first-password setting, POST logout and removal work without JS. Both account anchors exist in anonymous/authenticated HTML. Home/detail favourite enhancement may require JS but must expose an honest account link/fallback.
 
 ## 14. Media/performance tests
 
@@ -278,3 +283,37 @@ Useful coursework demonstration scenarios:
    - card dimensions and label remain stable.
 
 These scenarios provide visible evidence of UI/UX and reliability decisions.
+
+
+## 17. Target-architecture acceptance (pending implementation)
+
+These checks extend the matrices above; they are not passed test results.
+
+- Rendering: static home has all sections/cards/text links; runtime detail has no getStaticPaths,
+  sees changed core without rebuild, returns real 404/503 and noindex errors. Slow weather,
+  status and session enrichment do not delay core HTML. Account returns correct SSR state.
+- Aggregation: grow catalogue/favourites and record request/query counts. One home cache read,
+  aggregate favourite IDs, one account owner-scoped JOIN plus optional cache batch; no
+  per-card queries or provider calls from home/account, including stale/missing cache.
+- Deferred resources: Hero-only viewport downloads no map library/tiles; direct Explore
+  anchor triggers map loading. No player SDK/iframe/media/preconnect before explicit
+  activation, even after hover, scroll, idle and hydration. Source links survive failures.
+- Navigation: aspect-ratio placement including square, independent container density,
+  ordered states, geometric centre/equal slots, one DOM, no JS adaptation, 44px targets.
+- Scroll: one active root, main keyboard scrolling/skip link, direct anchors/history/back,
+  long gallery, safe areas, fallback to document scrolling in short height. No detail/account
+  snap or doubled deck offsets; text zoom 200%, page zoom 400%, fallback fonts and no JS.
+- Google: known/new sub, same-email conflict without auto-link, explicit ownership-checked
+  link, cancellation, invalid/replayed state/nonce, session/user change mid-flow and UNIQUE race.
+- Sessions: expired/revoked/malformed cookies, store outage 503, atomic rotation under
+  parallel requests, logout with response in flight, lineage revocation and bfcache restore.
+- First password: recent-auth recheck of the same Google sub; conditional write cannot
+  overwrite an existing hash, concurrent second submission conflicts; rotate on success.
+- Favourites: no-JS idempotent POST/303 removal, deterministic order/focus rollback,
+  independent parallel operations, last-card removal, timeout/retry, 401 clears stale
+  personal DOM, old response cannot update a new user/list. Query failure is not empty.
+- Return context: password login/register and Google preserve allowed returnTo/hash and
+  pending desired add, not toggle; reject external/protocol-relative targets and prevent
+  replay loops when an observatory disappears.
+- Privacy: account/auth responses private/no-store; no personal data in shared HTML/cache,
+  CSRF/Origin and ownership enforced, tokens/passwords absent from output and logs.

@@ -1,31 +1,5 @@
 ---
-import PageHead from '../../components/PageHead.astro';
-import { getObservatories } from '../../lib/observatories';
-
-const observatories = await getObservatories();
+// Keep old bookmarks working without making discovery depend on another catalogue page.
+export const prerender = false;
+return Astro.redirect('/#observatories', 301);
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <PageHead
-      title="Observatory catalogue | Observatory Live"
-      description="Browse the Observatory Live catalogue to find observatory locations, descriptions and official websites."
-    />
-  </head>
-  <body>
-    <main>
-      <a href="/">Observatory Live</a>
-      <h1>Observatory catalogue</h1>
-      {observatories.length > 0 ? (
-        <ul>
-          {observatories.map(observatory => (
-            <li>
-              <a href={`/observatories/${observatory.slug}/`}>{observatory.name}</a>
-              {' — '}{observatory.country}
-            </li>
-          ))}
-        </ul>
-      ) : <p>No observatories have been added yet.</p>}
-    </main>
-  </body>
-</html>

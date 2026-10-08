@@ -1,0 +1,15 @@
+---
+import ConditionsSummary from './ConditionsSummary.astro';
+interface Props { slug: string; }
+const {slug}=Astro.props;
+---
+<section class="detail-conditions" data-conditions-slug={slug} aria-labelledby="conditions-heading">
+  <h2 id="conditions-heading">Observing conditions</h2><ConditionsSummary />
+  <noscript><p>Enable JavaScript to load weather conditions. Observatory information and source links remain available.</p></noscript>
+  <p data-conditions-notice role="status"></p><button type="button" hidden>Update conditions</button>
+</section>
+<script>
+  import {mountDetailConditions} from '../lib/conditions-controller';
+  document.querySelectorAll<HTMLElement>('[data-conditions-slug]').forEach(root=>mountDetailConditions(root,root.dataset.conditionsSlug!));
+</script>
+<style>.detail-conditions { border: 1px solid #91b8e244; border-radius: 1rem; padding: 1.25rem; margin-block: 1.5rem; min-block-size: 12rem; } button { font: inherit; color: #f1f5ff; background: #294567; border: 1px solid #aad4ff; border-radius: .5rem; padding: .75rem 1rem; cursor: pointer; } button:focus-visible { outline: 3px solid #ffdb85; } button:disabled { opacity: .7; cursor: wait; }</style>

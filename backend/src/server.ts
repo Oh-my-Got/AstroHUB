@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import type { ServerResponse } from 'node:http';
 import { database } from './database.ts';
 import { listObservatories, findObservatory } from './observatories.ts';
+import { conditionsService, readConditionsCache, findConditionsSite } from './conditions.ts';
+import { createRefreshCycle, startConditionsRefresh } from './conditions-refresh.ts';
 
 const host = process.env.HOST ?? '127.0.0.1';
 const port = Number(process.env.PORT ?? '3001');
@@ -33,10 +35,11 @@ const server = createServer(async (request, response) => {
     json(response, 400, { error: 'Invalid request' });
     return;
   }
+  const conditions = /^\/api\/observatories\/([^/]+)\/conditions$/.exec(pathname);
   const detail = /^\/api\/observatories\/([^/]+)$/.exec(pathname);
   const databaseHealth = pathname === '/health/database' && process.env.NODE_ENV !== 'production';
   const knownRoute = pathname === '/health' || databaseHealth ||
-    pathname === '/api/observatories' || detail;
+    pathname === '/api/observatories' || pathname === '/api/conditions/cache' || conditions || detail;
   if (!knownRoute) {
     json(response, 404, { error: 'Not found' });
     return;
@@ -53,6 +56,14 @@ const server = createServer(async (request, response) => {
     } else if (databaseHealth) {
       await database.$queryRaw`SELECT 1`;
       json(response, 200, { status: 'ok', database: 'ok' });
+    } else if (pathname === '/api/conditions/cache') {
+      json(response, 200, await readConditionsCache());
+    } else if (conditions) {
+      const slug = conditions[1];
+      if (slug.length > 100 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) { json(response, 400, { error: 'Invalid observatory slug' }); return; }
+      const site = await findConditionsSite(slug);
+      if (!site) { json(response, 404, { error: 'Observatory not found' }); return; }
+      json(response, 200, await conditionsService.get(site));
     } else if (pathname === '/api/observatories') {
       json(response, 200, await listObservatories());
     } else if (detail) {
@@ -75,12 +86,21 @@ const server = createServer(async (request, response) => {
   }
 });
 
+let stopRefresh: (() => Promise<void>) | undefined;
 server.listen(port, host, () => {
+  // Test instances stay deterministic and never call live providers.
+  if (process.env.NODE_ENV !== 'test' && process.env.CONDITIONS_REFRESH !== 'disabled') {
+    stopRefresh = startConditionsRefresh(createRefreshCycle(
+      (after, take) => database.observatory.findMany({ where: { id: { gt: after } }, select: { id: true, latitude: true, longitude: true }, orderBy: { id: 'asc' }, take }),
+      site => conditionsService.get(site),
+    ));
+  }
   console.log('Observatory Live backend listening on http://' + host + ':' + port);
 });
 
 function shutdown() {
-  server.close(() => { void database.$disconnect(); });
+  const closed = new Promise<void>(resolve => server.close(() => resolve()));
+  void Promise.allSettled([stopRefresh?.(), closed]).then(() => database.$disconnect());
 }
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);

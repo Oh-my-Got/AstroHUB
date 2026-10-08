@@ -1,0 +1,40 @@
+---
+import ConditionsSummary from './ConditionsSummary.astro';
+import type { CatalogueObservatory } from '../lib/catalogue';
+interface Props { observatory: CatalogueObservatory; }
+const { observatory } = Astro.props;
+const { name, slug, location, preview, knownFeedTypes } = observatory;
+const feedLabels = { video: 'Video', image: 'Image', external: 'External links' };
+---
+<article class="observatory-card" data-observatory-id={observatory.id} aria-label={name}>
+  <div class="card-preview">
+    <span class="preview-placeholder" aria-hidden={preview ? true : undefined}>{preview ? '◇' : 'Preview unavailable'}</span>
+    {preview && <img src={preview.src} alt={preview.alt} width={preview.width} height={preview.height} loading="lazy" decoding="async" />}
+    <span class="favorite-placeholder" role="img" aria-label={`Favorite status for ${name} is unknown; account access is being prepared`}><span aria-hidden="true">♡ ?</span><span class="favorite-label">Not checked</span></span>
+  </div>
+  <div class="card-content">
+    <h3><a href={`/observatories/${slug}/`}>{name}</a></h3>
+    <p class="location">{location}</p>
+    <p>{knownFeedTypes.length ? `Known sources: ${knownFeedTypes.map(type => feedLabels[type]).join(', ')}.` : 'No sources listed yet.'}</p>
+    <dl><div><dt>Live availability</dt><dd>Unknown</dd></div></dl>
+    <ConditionsSummary conditions={observatory.enrichment} snapshot />
+    <p class="card-note">Source types do not indicate current availability.</p>
+  </div>
+</article>
+<style>
+  .observatory-card { min-inline-size: 0; border: 1px solid #91b8e244; border-radius: 1rem; background: #101d31e8; overflow-wrap: anywhere; }
+  .card-preview { display: grid; position: relative; aspect-ratio: 16 / 9; border-radius: 1rem 1rem 0 0; overflow: hidden; background: radial-gradient(ellipse at 50% 100%, #29415c, #0b1527); }
+  .preview-placeholder, img { grid-area: 1 / 1; }
+  .preview-placeholder { align-self: center; justify-self: center; padding: 1rem; color: #c0cfdf; text-align: center; }
+  img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+  .favorite-placeholder { position: absolute; inset-block-start: .5rem; inset-inline-end: .5rem; padding: .25rem .6rem; border-radius: .5rem; background: #0b1527e8; text-align: center; font-size: .85rem; }
+  .favorite-label { display: block; }
+  .card-content { padding: 1.25rem; }
+  h3 { margin-block: 0 .5rem; font-size: 1.3rem; }
+  .location { color: #ffdf9c; }
+  dl { margin-block: 1rem; }
+  dl div { margin-block: .5rem; }
+  dt { color: #bdcee4; font-size: .9rem; }
+  dd { margin: 0; }
+  .card-note { color: #bdcee4; font-size: .85rem; }
+</style>

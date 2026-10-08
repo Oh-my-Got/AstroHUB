@@ -1,0 +1,11 @@
+---
+import ObservatoryCard from './ObservatoryCard.astro';
+import type { CatalogueObservatory } from '../lib/catalogue';
+interface Props { observatories: CatalogueObservatory[]; emptyMessage?: string; }
+const { observatories, emptyMessage = 'No public observatories are listed yet. Please check back later.' } = Astro.props;
+---
+{observatories.length ? <div class="observatory-grid">{observatories.map(observatory => <ObservatoryCard observatory={observatory} />)}</div> : <p class="empty-catalogue">{emptyMessage}</p>}
+<style>
+  .observatory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.5rem; align-items: start; }
+  .empty-catalogue { border: 1px solid #91b8e244; border-radius: 1rem; padding: 1.5rem; background: #101d31e8; }
+</style>

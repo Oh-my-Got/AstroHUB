@@ -1,0 +1,22 @@
+---
+import ObservatoryMap from './ObservatoryMap';
+interface Props {datasetId?:string;}
+const {datasetId='observatory-catalogue'}=Astro.props;
+---
+<ObservatoryMap datasetId={datasetId} client:visible={{rootMargin:'100px'}} />
+<style is:global>
+  .observatory-map { min-inline-size: 0; margin-block: 1.5rem; border: 1px solid #91b8e244; border-radius: 1rem; background: #101d31e8; padding: 1rem; }
+  .map-surface { block-size: clamp(18rem, 55svh, 32rem); inline-size: 100%; background: #263c50; border-radius: .5rem; position: relative; z-index: 0; }
+  .map-controls { display: flex; gap: .5rem; flex-wrap: wrap; margin-block: 1rem; }
+  .map-controls[hidden], .map-instructions[hidden] { display: none; }
+  .map-controls button, .leaflet-popup button { font: inherit; color: #f1f5ff; background: #294567; border: 1px solid #aad4ff; border-radius: .5rem; min-inline-size: 44px; min-block-size: 44px; padding: .5rem .75rem; cursor: pointer; }
+  .map-instructions { color: #bdcee4; font-size: .9rem; }
+  .map-surface .observatory-marker { display: grid; place-items: center; border: 2px solid #ffe1a0; border-radius: 50%; background: #13253b; color: #ffe1a0; font: bold 1rem system-ui; }
+  .map-surface:focus-visible, .observatory-marker:focus-visible, .map-controls button:focus-visible, .leaflet-popup button:focus-visible { outline: 3px solid #ffdb85; outline-offset: 2px; }
+  .leaflet-popup-content { font: 1rem/1.5 system-ui; overflow-wrap: anywhere; max-inline-size: min(20rem, 65vw); }
+  .leaflet-popup-content a { color: #174873; }
+  .leaflet-popup-content li + li { margin-block-start: .75rem; }
+  .leaflet-popup-content ul { padding-inline-start: 1rem; }
+  .leaflet-container .leaflet-control-attribution { color: #162438; font: .75rem/1.5 system-ui; }
+  .leaflet-control-attribution a { color: #174873; }
+</style>

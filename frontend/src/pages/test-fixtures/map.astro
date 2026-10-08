@@ -1,0 +1,18 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import ExploreMap from '../../components/ExploreMap.astro';
+import LocationNavigation from '../../components/LocationNavigation.astro';
+import ObservatoryGrid from '../../components/ObservatoryGrid.astro';
+import {serializeCatalogue,type CatalogueObservatory} from '../../lib/catalogue';
+export const prerender=false;
+if(!import.meta.env.DEV)return new Response(null,{status:404});
+const empty=Astro.url.searchParams.has('empty');
+const observatories:CatalogueObservatory[]=[
+ {id:1,slug:'zero',name:'Zero-coordinate observatory',latitude:0,longitude:0},
+ {id:2,slug:'long-name',name:'Observatory <script> window.mapInjected=true </script> '+ 'A long name '.repeat(8),latitude:0.3,longitude:0.3},
+ {id:3,slug:'no-coordinates',name:'No coordinates',latitude:null,longitude:null},
+ {id:4,slug:'bad-coordinates',name:'Invalid coordinates',latitude:999,longitude:2},
+ {id:5,slug:'far-away',name:'Far-away observatory',latitude:30,longitude:140},
+].map(row=>({...row,latitude:empty?null:row.latitude,longitude:empty?null:row.longitude,country:'Test',location:'Test',preview:null,knownFeedTypes:[],enrichment:null}));
+---
+<SiteLayout title="Map verification fixture" description="Development-only map tests" noindex><h1>Map verification</h1><ExploreMap datasetId="map-fixture-catalogue" /><LocationNavigation observatories={observatories} /><ObservatoryGrid observatories={observatories} /><script is:inline id="map-fixture-catalogue" type="application/json" set:html={serializeCatalogue(observatories)} /></SiteLayout>

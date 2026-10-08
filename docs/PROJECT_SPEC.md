@@ -1,5 +1,10 @@
 # Observatory Live — Project Specification
 
+The target architecture is specified by [Home](HOME_PAGE_ARCHITECTURE.md),
+[Navigation](NAVIGATION_ARCHITECTURE.md), [Observatory detail](OBSERVATORY_DETAIL_ARCHITECTURE.md)
+and [Account](ACCOUNT_ARCHITECTURE.md). ADR-021–024 reconcile these contracts.
+These are implementation requirements, not evidence of completed implementation.
+
 ## 1. Product summary
 
 **Observatory Live** is a public web portal for exploring astronomical observatories and public observation feeds.
@@ -30,26 +35,21 @@ A visitor should be able to:
 
 ### Public
 
-- `/` — vertically scrolling main document
-- `/observatories` — observatory catalogue
-- `/observatories/[slug]` — public observatory detail
-- anchors on `/`:
-  - `#home`
-  - `#map`
-  - `#observatories`
+- `/` — prerendered document with `#home`, `#explore`, `#observatories`.
+- `/observatories/[slug]` — runtime SSR detail, without `getStaticPaths`.
+- The catalogue destination is `/#observatories`; a separate `/observatories` page is not required.
+  Migrate existing links and redirect the legacy catalogue URL to the home anchor.
 
 ### Session/user
 
-- `/login`
-- `/register`
-- `/favorites`
-- `/profile` or equivalent minimal account page
-
-Exact route names may change, but the distinction between public catalogue pages and session-only pages should remain.
+- `/account` — SSR anonymous/authenticated page, with `#account` and `#favorites` present in both states.
+- Login/register, Google sign-in/linking and account actions live in `#account`.
+- Favourites live at `/account#favorites`; separate login/register/favorites/profile pages are not planned.
+- Action/API endpoints remain separate from page routes. Preserve safe returnTo and pending favourite intent through authentication, including the originating hash.
 
 ## 4. Home page
 
-The home page is one normal vertically scrolling document, not a scroll-hijacked slideshow and not primarily an SPA.
+The home page is one semantic document with native vertical scrolling in the shared shell’s `main`, not a scroll-hijacked slideshow and not primarily an SPA.
 
 ### 4.1 Hero
 
@@ -80,6 +80,10 @@ Narrow layout:
 
 The map must never be the only way to choose an observatory.
 
+The map is a React island loaded near Explore. Initial Hero-only loading must not load
+map code/library/tiles. Reuse one safely embedded public build dataset for map and grid;
+do not refetch coordinates. Text links exist in initial HTML and work without JS.
+
 ### 4.3 Observatory grid
 
 A responsive grid of observatory cards.
@@ -93,7 +97,13 @@ A card may include:
 - live/status badge if known;
 - link to detail page.
 
-Do not autoplay multiple livestream players in the grid.
+Use shared presentation-only `ObservatoryGrid`/`ObservatoryCard` on home and account.
+Neither component fetches data. Near the gallery, one deduplicated aggregate backend
+cache read refreshes changed enrichment fields only; no provider calls on cache miss/stale.
+Session/favourite IDs are read in aggregate, separately from public build data.
+Refresh errors preserve the snapshot, focus and personal state. Cards never load players.
+Anonymous favourite actions preserve an allowlisted internal returnTo (including hash)
+and idempotent pending add intent through login/register/Google; mutations support rollback.
 
 ## 5. Observatory detail page
 
@@ -115,7 +125,12 @@ Dynamic/enrichment content:
 - user favourite state;
 - optional provider metadata.
 
-Dynamic failure must not remove stable/core content.
+Dynamic failure must not remove stable/core content or delay core HTML.
+Core data is loaded at request time through the backend with bounded timeout: missing or
+invalid slug returns 404; unavailable/invalid core data returns 503; enrichment failure
+leaves a 200 core page. Metadata is generated from core data in the initial SSR HTML.
+No player, iframe, SDK, media request or provider preconnect loads before explicit user
+activation. Scroll, hover, idle and hydration are not activation. Keep source links available.
 
 ## 6. Feed model
 
@@ -184,74 +199,48 @@ The account system remains deliberately small.
 
 Required:
 
-- register;
-- login;
-- logout;
-- persistent server-side session;
-- authenticated favourites.
+- SSR `/account` with password login/register, Google login and explicit Google linking;
+- password-only, Google-only or combined identities, keyed internally by `users.id`;
+- unique Google `sub`; never auto-link or merge by email;
+- Google-only users may set their first password after recent authentication; do not overwrite an existing password;
+- server-side sessions with hashed opaque tokens, finite month-scale lifetime, atomic rotation and revocation of the entire rotation lineage;
+- POST logout, CSRF-protected forms and authenticated favourites, all usable without JS on account;
+- private/no-store account and auth responses; session-store failure is 503, not anonymous;
+- aggregate owner-scoped favourites query, shared cards, idempotent removal and optimistic rollback as enhancement.
 
-Not required unless scope changes:
+Exact session TTL, rotation interval, recent-authentication window and library/store are
+implementation decisions to record before coding; no numerical values are implied here.
+Google flow uses a verified OAuth/OIDC library, PKCE, one-time state and nonce, token
+validation and explicit login/link intent as detailed in ACCOUNT_ARCHITECTURE.md.
 
-- social login;
-- avatars;
-- email verification;
-- password-reset email workflow;
-- complex profiles;
-- notifications.
-
-The purpose of sessions is to support meaningful user state, especially favourites.
+Out of scope: additional social providers, avatars, nickname, email verification,
+password reset/recovery, changing an existing password, unlink/replacement of Google,
+account merge, device-management UI, complex profiles and notifications.
 
 ## 10. Responsive behaviour
 
-Do not model responsiveness as three hardcoded products called "phone/tablet/desktop".
+Use one DOM and logical focus order. Navigation placement depends only on viewport aspect
+ratio: width >= height (including square) places the deck above main; portrait places it below.
+Density is independent and uses named inline-size container queries. No runtime JS,
+ResizeObserver, matchMedia or viewport-width density breakpoints.
 
-Layout changes are based on available space.
-
-Two main compositions are expected:
-
-### Narrow layout
-
-- bottom fixed navigation;
-- map + visible textual observatory list;
-- stacked content;
-- grid collapses naturally;
-- safe-area spacing respected.
-
-### Wide layout
-
-- top fixed navigation;
-- large map;
-- text list accessible through dropdown/list toggle;
-- wider grid/content layout.
-
-A portrait tablet may use the narrow composition.
-The same tablet in landscape may use the wide composition.
-
-The final breakpoint is selected after real layout testing, not from a device-name convention.
+Content grids and map/text composition depend on available content space. A wide detail
+grid requires enough space, not landscape alone. Measure container thresholds with real
+fonts, locales and account states; no final numeric thresholds are chosen in this document.
 
 ## 11. Navigation
 
-One logical navigation component, presented differently by layout.
+One semantic NavigationDeck DOM, in order: brand/home, primary links, account.
+Destinations: `/#home`, `/#explore`, `/#observatories`, `/account#favorites`, `/account`.
+Home is the brand link; do not duplicate it as a second action unnecessarily.
 
-Expected items:
-
-1. Home
-2. Explore
-3. Observatories
-4. Favorites
-5. Profile/Login
-
-Do not exceed 5–6 primary links without a clear reason.
-
-Wide:
-
-- fixed top navigation.
-
-Narrow:
-
-- fixed bottom navigation;
-- account for safe-area inset;
-- content must never be covered by the fixed nav.
+- Wide: geometrically centred primary group, symmetric side tracks.
+- Portrait: equal slots for brand, every primary link and account.
+- Density sequence: full → smaller gaps → smaller padding → brand icon → account icon → emergency text reduction.
+- Keep 44 × 44 CSS px targets, accessible icon names and all primary links.
+- Use content reflow after density states are exhausted; no JS adaptation or duplicate navigation.
+- Deck occupies an auto-sized shell row and stays outside the scrolling main; no fixed-height spacer.
+- Safe areas, keyboard, text zoom and short viewport fallback follow NAVIGATION_ARCHITECTURE.md.
 
 ## 12. Layout sizing
 
@@ -280,15 +269,13 @@ Fullscreen-style sections should use a minimum height rather than a hard fixed h
 
 ## 13. Scrolling and motion
 
-- use normal browser/document scrolling;
-- arrow navigation uses real anchor links;
-- smooth scrolling is progressive enhancement;
-- no interception of the mouse wheel to simulate slides;
-- section transitions may use opacity and small translations;
-- transitions should remain subtle;
-- respect `prefers-reduced-motion`.
-
-If motion is unavailable or disabled, navigation and content still work.
+- Shared shell: viewport-height CSS Grid (`100vh` fallback, then `100dvh`), auto deck row and `minmax(0, 1fr)` main row.
+- `main` is the sole native scroll root with `min-block-size: 0`, accessible name, keyboard scrolling and skip link.
+- Auto-sized rows reserve the actual deck height; safe areas are counted once. No nested gallery scrollbar or JS height measurement.
+- If deck leaves too little usable height, a tested CSS height fallback restores common document scrolling and preserves placement/order. Only one scroll root is active.
+- Real anchors work on direct entry, history/back and no-JS navigation. Apply scroll padding/margins to the active root without double-counting deck height.
+- Home may use proximity snap; detail and account have no inherited snap. Sections grow with content.
+- Never intercept wheel/touch/keyboard scrolling. Reduced motion disables optional animations and smooth/snap motion as needed.
 
 ## 14. Background and hero assets
 
@@ -315,8 +302,7 @@ Catalogue/grid:
 
 Detail page:
 
-- real player/embed loaded only when appropriate;
-- preferably after explicit user intent where practical.
+- real player/embed and all associated resources load only after explicit user activation.
 
 Possible preview caching/update target:
 
@@ -365,7 +351,7 @@ For observatory pages:
 - robots policy;
 - useful stable content available without requiring client-side API hydration.
 
-Session-only pages such as favourites/profile are not primary SEO targets.
+`/account` is private/no-store and noindex, excluded from sitemap. Detail 404/503 responses are noindex. Sitemap can list runtime detail routes from the public catalogue without prerendering them.
 
 ## 18. External API UX
 
@@ -392,12 +378,12 @@ When showing stale cached data, display the last update/check time.
 The desired degradation hierarchy is:
 
 1. local CSS/background assets;
-2. prerendered public/core HTML;
-3. backend + PostgreSQL runtime functionality;
+2. prerendered home HTML;
+3. backend + PostgreSQL for runtime detail/account core;
 4. external API enrichment;
 5. third-party media playback.
 
-Failure of a lower-priority enrichment layer should not remove higher-priority stable content.
+External enrichment failure preserves core content. Runtime core failure returns 503 on detail/account; only already-built home content is independent of backend/database availability.
 
 Examples:
 
@@ -463,7 +449,7 @@ Planned baseline:
 - GraphQL;
 - message queues;
 - complex notifications;
-- social login;
+- social providers other than Google;
 - large administrative CMS;
 - arbitrary web scraping;
 - PostGIS unless geographic queries justify it;

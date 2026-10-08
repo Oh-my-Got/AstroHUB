@@ -1,7 +1,8 @@
 # V0.2 development seed
 
 Two observatories are used to verify the database/API/page flow. This is not a final catalogue
-or a decision about supported feed providers. No feeds or media are seeded.
+or a decision about supported feed providers. V0.4 also seeds known external source links;
+no player, media request, status polling or live-provider integration is added.
 
 - Paranal: [ESO site information](https://www.hq.eso.org/sci/facilities/paranal/astroclimate/site.html).
   Approximate site coordinates: 24 degrees 40 minutes south, 70 degrees 25 minutes west.
@@ -12,3 +13,16 @@ or a decision about supported feed providers. No feeds or media are seeded.
 Descriptions are short original summaries. Coordinates are site-level approximations.
 The seed inserts missing slugs in one transaction and preserves existing records and IDs.
 Rerunning it does not delete data or overwrite manual edits.
+
+## V0.4 known sources
+
+- Paranal webcam views: [ESO webcams](https://www.eso.org/public/outreach/webcams/#paranal).
+- La Silla night camera: [ESO webcams](https://www.eso.org/public/outreach/webcams/#lasilla).
+- Danish 1.54-metre all-sky camera: [operator source page](https://allsky-dk154.asu.cas.cz/),
+  linked from the [ESO webcam directory](https://www.eso.org/public/outreach/webcams/).
+
+These are external source pages, so their type is external even when the provider page
+contains images or video. Current availability is unknown; a known link is not evidence
+of online status. Image/video types are covered by controlled fixtures in V0.4 tests.
+The feed seed inserts missing (observatory_id, source_url) pairs and preserves edits,
+including disabled sources. It neither deletes sources nor overwrites existing fields.

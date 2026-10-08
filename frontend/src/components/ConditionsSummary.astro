@@ -1,0 +1,21 @@
+---
+import { conditionsText, type Conditions } from '../lib/conditions';
+interface Props { conditions?: Conditions | null; snapshot?: boolean; }
+const { conditions = null, snapshot = false } = Astro.props;
+const data = conditions?.data;
+const fields = [ ['temperatureC', 'Temperature', '°C'], ['humidityPercent', 'Humidity', '%'], ['cloudCoverPercent', 'Cloud cover', '%'], ['windSpeedKmh', 'Wind speed', 'km/h'] ] as const;
+---
+<div class="conditions-summary" data-conditions-state={conditions?.state ?? 'unknown'}>
+  <p data-condition-status>{conditionsText(conditions, snapshot)}</p>
+  <dl hidden={!data}>{fields.map(([key,label,unit]) => <div><dt>{label}</dt><dd data-condition-field={key}>{data?.[key] == null ? 'Unknown' : `${data[key]} ${unit}`}</dd></div>)}</dl>
+  <p class="conditions-times" hidden={!data}>Modelled for <time data-condition-time="observedAt" datetime={data?.observedAt}>{data?.observedAt}</time><br />Retrieved <time data-condition-time="fetchedAt" datetime={conditions?.fetchedAt ?? undefined}>{conditions?.fetchedAt}</time><br />Fresh until <time data-condition-time="expiresAt" datetime={conditions?.expiresAt ?? undefined}>{conditions?.expiresAt}</time></p>
+  <p data-condition-source hidden={!data}>Weather model data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
+</div>
+<style>
+  .conditions-summary { min-inline-size: 0; overflow-wrap: anywhere; }
+  dl { margin-block: 1rem; }
+  dl div { margin-block: .5rem; }
+  dt { color: #bdcee4; font-size: .9rem; }
+  dd { margin: 0; }
+  .conditions-times { font-size: .85rem; color: #bdcee4; }
+</style>

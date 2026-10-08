@@ -1,0 +1,14 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import ObservatoryGrid from '../../components/ObservatoryGrid.astro';
+import type { CatalogueObservatory } from '../../lib/catalogue';
+export const prerender = false;
+if (!import.meta.env.DEV) return new Response(null, { status: 404 });
+const observatories: CatalogueObservatory[] = Array.from({ length: 40 }, (_, i) => ({
+  id: i + 1, slug: `fixture-${i + 1}`, name: i === 0 ? 'A very long observatory name '.repeat(8) : i === 1 ? 'Unbroken'.repeat(30) : `Fixture observatory ${i + 1}`,
+  country: 'Test country', location: 'Test location with a long regional name', latitude: i === 0 ? null : 1, longitude: i === 0 ? null : 2,
+  preview: i === 2 ? {src:'/images/hero-planets.svg',alt:'Test local preview',width:640,height:520} : i === 3 ? {src:'/images/missing-preview.svg',alt:'Missing test preview',width:640,height:360} : null,
+  knownFeedTypes: i === 0 ? [] : ['external'], enrichment: null,
+}));
+---
+<SiteLayout title="Catalogue verification fixture" description="Development-only V0.6 checks" noindex home><h1>Catalogue edge cases</h1><section id="observatories" style="padding:1rem;scroll-snap-align:start"><ObservatoryGrid observatories={observatories} /></section><section><h2>Empty collection</h2><ObservatoryGrid observatories={[]} /></section></SiteLayout>

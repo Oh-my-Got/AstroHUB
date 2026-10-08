@@ -1,5 +1,10 @@
 # Observatory Live — Architecture
 
+The target architecture is specified by [Home](HOME_PAGE_ARCHITECTURE.md),
+[Navigation](NAVIGATION_ARCHITECTURE.md), [Observatory detail](OBSERVATORY_DETAIL_ARCHITECTURE.md)
+and [Account](ACCOUNT_ARCHITECTURE.md). ADR-021–024 reconcile these contracts.
+These are implementation requirements, not evidence of completed implementation.
+
 ## 1. System overview
 
 Validated high-level architecture:
@@ -28,7 +33,7 @@ The frontend and backend are separate architectural responsibilities even if the
 Responsible for:
 
 - page/document structure;
-- prerendered public presentation;
+- prerendered home and request-time detail/account HTML;
 - responsive layout;
 - navigation;
 - interactive map;
@@ -76,71 +81,46 @@ They do not define whether core catalogue entities exist.
 
 ## 3. Rendering strategy
 
-Public stable observatory content should be prerendered/server-rendered through Astro where practical.
+| Route | Rendering and dependency | Failure contract |
+| --- | --- | --- |
+| `/` | Explicit prerender; backend/PostgreSQL public dataset at build | Core build failure is visible; optional cache failure still permits stable catalogue |
+| `/observatories/[slug]` | Runtime SSR, `prerender = false`, no `getStaticPaths`; backend core per request | Missing/invalid slug 404; core unavailable 503; enrichment failure preserves 200 core |
+| `/account` | Runtime SSR after server-side session validation | Store unavailable 503; invalid/expired cookie anonymous; favourites failure local |
 
-Dynamic/personalized content should be isolated:
+A compatible SSR adapter is required; select it with the runtime/deployment decision.
+Home remains static. No direct frontend PostgreSQL access. Do not wait for weather,
+live status or session enrichment before sending detail core HTML. Metadata comes from
+validated core. Personal/auth responses are private/no-store; account and error pages
+are noindex. Sitemap includes published detail URLs without requiring prerendered detail files.
 
-- current conditions;
-- live status;
-- favourite button/state;
-- interactive map.
+## 4. Home and shared shell
 
-Conceptually:
+`SiteLayout` owns the local background, a single NavigationDeck and `main`.
+Viewport-height CSS Grid reserves an auto-sized deck row; main is the sole native scroll
+root. Wide/square places deck above main, portrait below. Use `100vh` then `100dvh`,
+`min-block-size: 0`, safe areas counted once, accessible main name and skip link.
+Short-height accessibility fallback restores document scrolling without a second scroll
+root. Anchor offsets follow the active root. No approximate deck spacer or JS height logic.
 
-```text
-Observatory page
-├── stable observatory information   prerendered/server-rendered
-├── known feed definitions           prerendered/server-rendered
-├── conditions                       dynamic island
-├── live status                      dynamic island
-└── favourite                        dynamic island
-```
+Home main contains `#home`, `#explore`, `#observatories` in initial HTML. Hero art stays
+inside Hero; background stays in the shell. Only home may use proximity snap; detail/account
+do not inherit snap. Long sections remain reachable. Redirect the legacy catalogue URL
+to `/#observatories` when migrating its links.
 
-This improves:
-
-- SEO;
-- initial rendering;
-- resilience when backend/external services are temporarily unavailable;
-- separation of failure domains.
-
-## 4. Home page architecture
-
-The home page is a normal vertical document.
-
-```text
-/
-├── HeroSection
-├── MapSection
-└── ObservatoryGrid
-```
-
-Persistent shell:
-
-```text
-SiteLayout
-├── Background
-├── ResponsiveNavigation
-└── page content
-```
-
-Hero-only planet assets belong inside `HeroSection`, not inside the persistent background layer.
+One embedded public build dataset drives text links, grid and map. Shared Grid/Card are
+presentation-only: owners supply data/state/actions. Near gallery, one deduplicated cache
+read patches changed enrichment fields; a separate aggregate personal read supplies
+favourite IDs. Neither request scales per card. Account uses one owner-scoped JOIN and
+at most one separate cache batch read, never provider requests.
 
 ## 5. Client islands
 
-Use client-side hydration only where interaction requires it.
-
-Candidate islands:
-
-- map;
-- map/list selector if needed;
-- weather/conditions;
-- stream/live status;
-- favourite button;
-- session-aware small navigation state if necessary.
-
-Do not automatically introduce React or another framework for every interactive element.
-
-Use a framework island only if plain Astro/client TypeScript becomes unnecessarily complex.
+The map is a deferred React island near Explore, using the embedded dataset. Hero-only
+initial load must not download its library or tiles. Textual fallback works without JS.
+React is selected for this map, not for the whole site. Use small Astro/TypeScript
+controllers for detail enrichment, user-activated players and account form enhancement.
+Do not hydrate navigation for responsiveness or account for initial session detection.
+Cards/grids never own fetch or polling. Personal state is never serialized into public build HTML.
 
 ## 6. Initial data model
 
@@ -149,7 +129,8 @@ Use a framework island only if plain Astro/client TypeScript becomes unnecessari
 ```text
 id
 email
-password_hash
+password_hash      nullable for Google-only
+google_sub         nullable, unique; not email-based identity
 created_at
 updated_at
 ```
@@ -194,9 +175,10 @@ created_at
 UNIQUE(user_id, observatory_id)
 ```
 
-Potential later tables:
+Required account supporting table: sessions (token_hash, user_id, created_at, expires_at, rotated_at, revoked_at and rotation-lineage support).
 
-- sessions;
+Potential cache tables:
+
 - observatory_conditions;
 - stream_status.
 
@@ -300,7 +282,7 @@ Caching is primarily for:
 - performance;
 - resilience.
 
-General pattern:
+Detail enrichment / independent backend refresh pattern (not home/account cache-only reads):
 
 ```text
 request
@@ -321,7 +303,10 @@ external API
                          +--> no --> unavailable
 ```
 
-Each data source may have a different TTL.
+Home/account cache reads never trigger this refresh path, even on stale/missing entries.
+Refresh runs independently of home/account visits through a bounded backend mechanism;
+this does not authorize queues or separate worker infrastructure. Record the mechanism
+before implementation. Each source has its own TTL and timestamps.
 
 Candidate starting points only:
 
@@ -334,31 +319,25 @@ TTL values must be justified and adjusted based on provider rules.
 
 ## 12. Sessions and authentication
 
-Preferred semantics:
+ACCOUNT_ARCHITECTURE.md defines the complete account contract. SSR `/account` renders
+both `#account` and `#favorites` with the verified anonymous/authenticated state.
+Password and Google sign-in coexist. Google identity uses unique verified `sub`; explicit
+linking requires the current user and recent authentication, never automatic email merge.
+Google-only users can set their first password conditionally, never replace an existing hash.
 
-```text
-login
-  |
-  v
-backend validates credentials
-  |
-  v
-server-side session created
-  |
-  v
-HttpOnly cookie contains session identifier
-```
+Use server-side sessions with hashed opaque tokens, finite month-scale expiry, atomic
+rotation and revocation of the entire lineage. Production cookie: HttpOnly, Secure,
+SameSite=Lax, Path=/, no broad Domain. Logout is POST with server revocation before
+cookie clearing; late parallel responses cannot restore a revoked session. Store outage
+is 503/fail closed, not anonymous. Exact library/store, TTL, rotation and recent-auth window
+remain to be recorded before code.
 
-Cookie requirements in production:
-
-- `HttpOnly`
-- `Secure`
-- appropriate `SameSite`
-- explicit expiration policy
-
-Session state should survive ordinary backend restarts if practical.
-
-Exact session library/store is still an open decision.
+HTML forms work without JS using POST/303; first-party mutations require CSRF/Origin
+checks and ownership. OAuth/OIDC uses a verified library, PKCE, single-use state/nonce,
+token validation and browser/intent binding. Personal/auth responses use private/no-store.
+Allowlisted returnTo and pending desired favourite state survive password/Google flows;
+capture fragments explicitly in the browser or supply a known safe target in HTML.
+No password recovery, Google replacement/unlink, extra providers or device-management UI.
 
 ## 13. API route shape
 
@@ -381,7 +360,10 @@ POST   /api/favorites
 DELETE /api/favorites/:observatoryId
 ```
 
-Route names may change after implementation begins.
+Route names may change after implementation begins. Also provide aggregate cache/favourite
+reads, Google initiation/callback/link and first-password actions. HTML POST removal must
+work without JavaScript alongside any JSON API. These are action routes, not separate
+login/register/favorites pages.
 
 ## 14. Error model
 
@@ -409,8 +391,8 @@ From most stable to least stable:
 
 ```text
 1. Local CSS/background/assets
-2. Prerendered public HTML
-3. Backend + PostgreSQL runtime features
+2. Prerendered home HTML
+3. Backend + PostgreSQL runtime detail/account core
 4. External API enrichment
 5. Third-party embedded media
 ```
@@ -427,7 +409,7 @@ Data origin:
 PostgreSQL observatories
         |
         v
-backend/API or build-time public data
+one safely embedded build-time public dataset
         |
         v
 map markers
@@ -444,18 +426,14 @@ Exact map library remains an open decision.
 
 ## 17. Navigation architecture
 
-One logical navigation component.
-
-Presentation depends on available width:
-
-```text
-wide   -> fixed top
-narrow -> fixed bottom
-```
-
-Do not use user-agent device detection.
-
-The final breakpoint is selected based on layout behaviour after implementation.
+NAVIGATION_ARCHITECTURE.md owns the CSS contract: aspect ratio selects top/bottom
+composition (square is top), named inline-size container queries select density.
+One semantic DOM and logical focus order; no responsive JS or duplicate trees.
+Wide primary links are geometrically centred; portrait actions have equal slots.
+Density progresses through gaps, padding, brand icon, account icon, emergency text
+reduction, then structural reflow. Preserve 44px targets and all destinations.
+Measure thresholds with real content; exact density thresholds are still open.
+Use the shared shell/scroll contract in section 4 and ADR-022.
 
 ## 18. Security boundaries
 
@@ -492,4 +470,7 @@ Do not choose a deployment platform until the application requirements are concr
 - exact API cache storage schema;
 - exact deployment target;
 - whether MPC remains in final scope;
-- whether any complex island needs React/Svelte.
+- React is selected for the deferred map; other islands require individual justification;
+- SSR adapter/runtime and independent cache refresh mechanism;
+- session TTL, rotation interval and recent-authentication window;
+- measured navigation density thresholds and short-height fallback.

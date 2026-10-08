@@ -6,16 +6,27 @@ const publicFields = {
   latitude: true, longitude: true, description: true, officialUrl: true,
 } as const;
 
-export function listObservatories() {
-  return database.observatory.findMany({
-    select: publicFields,
+export async function listObservatories() {
+  const rows = await database.observatory.findMany({
+    select: { ...publicFields, feeds: { where: { enabled: true }, select: { type: true } } },
     orderBy: { slug: 'asc' },
   });
+  // Aggregate metadata only: no source/player payloads or provider requests.
+  return rows.map(({ feeds, ...observatory }) => ({
+    ...observatory, knownFeedTypes: [...new Set(feeds.map(feed => feed.type))].sort(),
+  }));
 }
 
 export function findObservatory(slug: string) {
   return database.observatory.findUnique({
     where: { slug },
-    select: publicFields,
+    select: {
+      ...publicFields,
+      feeds: {
+        where: { enabled: true },
+        orderBy: { id: 'asc' },
+        select: { id: true, title: true, provider: true, type: true, sourceUrl: true, embedRef: true },
+      },
+    },
   });
 }

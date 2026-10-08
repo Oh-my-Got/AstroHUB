@@ -1,0 +1,25 @@
+---
+import type {CatalogueObservatory} from '../lib/catalogue';
+interface Props {observatories: CatalogueObservatory[];}
+const {observatories}=Astro.props;
+---
+<div class="location-navigation">
+  <h3 class="narrow-list-title">Observatory locations ({observatories.length})</h3>
+  <details open><summary>Observatory locations ({observatories.length})</summary>{observatories.length ? <ul class="location-list">{observatories.map(observatory => <li><a href={`/observatories/${observatory.slug}/`}>{observatory.name}</a><span>{observatory.location}</span></li>)}</ul> : <p>No public observatories are listed yet.</p>}</details>
+</div>
+<style>
+  .location-navigation { border: 1px solid #91b8e244; border-radius: 1rem; padding: 1.5rem; background: #101d31e8; }
+  summary { cursor: pointer; font-weight: bold; padding-block: .5rem; }
+  summary:focus-visible { outline: 3px solid #ffdb85; }
+  .location-list { padding-inline-start: 1.5rem; }
+  .location-list span { display: block; color: #c0cfdf; }
+  /* A closed wide disclosure must become a visible alternative on a narrow layout. */
+  .narrow-list-title { display: none; }
+  @media (max-width: 42rem) {
+    .narrow-list-title { display: block; }
+    details::details-content { content-visibility: visible; display: block; }
+    details:not([open]) > :not(summary) { display: block; }
+    summary { display: none; }
+    summary::-webkit-details-marker { display: none; }
+  }
+</style>

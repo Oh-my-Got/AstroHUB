@@ -17,6 +17,16 @@ const observatories = [
   },
 ];
 
+// Official source pages only: no request to a provider and no assertion of live status.
+const feeds = [
+  { slug: 'paranal', title: 'Paranal webcam views', provider: 'ESO', type: 'external' as const,
+    sourceUrl: 'https://www.eso.org/public/outreach/webcams/#paranal' },
+  { slug: 'la-silla', title: 'La Silla night camera', provider: 'ESO', type: 'external' as const,
+    sourceUrl: 'https://www.eso.org/public/outreach/webcams/#lasilla' },
+  { slug: 'la-silla', title: 'Danish 1.54-metre telescope all-sky camera', provider: 'ASU / ESO', type: 'external' as const,
+    sourceUrl: 'https://allsky-dk154.asu.cas.cz/' },
+];
+
 try {
   await database.$transaction(observatories.map(observatory =>
     database.observatory.upsert({
@@ -25,7 +35,17 @@ try {
       update: {},
     }),
   ));
-  console.log('Development seed ready: paranal, la-silla. Existing records preserved.');
+  await database.$transaction(async transaction => {
+    for (const { slug, ...feed } of feeds) {
+      const observatory = await transaction.observatory.findUniqueOrThrow({ where: { slug } });
+      await transaction.feed.upsert({
+        where: { observatoryId_sourceUrl: { observatoryId: observatory.id, sourceUrl: feed.sourceUrl } },
+        create: { ...feed, observatoryId: observatory.id },
+        update: {},
+      });
+    }
+  });
+  console.log('Development seed ready: paranal, la-silla and known source links. Existing records preserved.');
 } catch {
   console.error('Seed failed. Check the database connection and applied migrations.');
   process.exitCode = 1;

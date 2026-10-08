@@ -1,0 +1,21 @@
+---
+import type { Feed } from '../lib/observatories';
+interface Props { feeds: Feed[] }
+const { feeds } = Astro.props;
+const types = { video: 'Video', image: 'Image', external: 'External source' };
+---
+<section aria-labelledby="feeds-heading">
+  <h2 id="feeds-heading">Observation feeds</h2>
+  {feeds.length ? (
+    <ul>
+      {feeds.map(feed => (
+        <li>
+          <h3>{feed.title}</h3>
+          <p>{feed.provider} · {types[feed.type]}</p>
+          <p>Current availability: unknown. Live status is not checked.</p>
+          <a href={feed.sourceUrl}>Open source: {feed.title}</a>
+        </li>
+      ))}
+    </ul>
+  ) : <p>No observation sources have been added yet.</p>}
+</section>
