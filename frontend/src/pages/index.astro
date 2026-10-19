@@ -1,4 +1,7 @@
 ---
+import WeatherAttribution from '../components/WeatherAttribution.astro';
+import { Image } from 'astro:assets';
+import satellite from '../assets/sputnik.webp';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import ExploreMap from '../components/ExploreMap.astro';
 import LocationNavigation from '../components/LocationNavigation.astro';
@@ -8,41 +11,72 @@ import { serializeCatalogue } from '../lib/catalogue';
 export const prerender = true;
 const observatories = await getBuildCatalogue();
 ---
-<SiteLayout title="Observatory Live — Explore observatories" description="Discover observatories, browse their known sources and explore each observatory's details." mainLabel="Observatory discovery" home>
+<SiteLayout title="AstroHUB — Explore observatories" description="Discover observatories, browse their known sources and explore each observatory's details." mainLabel="Observatory discovery" home>
   <section id="home" class="home-section" aria-labelledby="home-title">
     <div class="section-inner hero">
-      <div><p class="eyebrow">A window into the night sky</p><h1 id="home-title">Explore the world’s observatories</h1><p>Find places built to study the universe. Discover their locations and follow known sources from each observatory’s detail page.</p><div class="hero-links"><a class="primary-link" href="#explore">Explore locations</a><a href="#observatories">Browse all observatories</a></div></div>
-      <img class="hero-art" src="/images/hero-planets.svg" alt="" width="640" height="520" loading="eager" fetchpriority="high" />
+      <div class="hero-copy"><p class="eyebrow">The night is full of possibilities</p><h1 id="home-title">A little closer<br />to the <em>infinite.</em></h1><p>Discover distant worlds. Find your next observation.<br />Your window to the universe starts here.</p><div class="hero-links"><a class="primary-link" href="#explore">Explore the observatories <span aria-hidden="true">↓</span></a></div></div>
+      <div class="hero-visual"><Image class="hero-art" src={satellite} alt="" widths={[360, 640, 960]} sizes="(max-width: 48rem) 85vw, 48vw" loading="eager" fetchpriority="high" /><aside class="hero-caption"><p class="eyebrow">Your next night out</p><h2>Look up.<br />Stay curious.</h2><p>A sky full of things to discover.</p></aside></div>
     </div>
   </section>
   <section id="explore" class="home-section" aria-labelledby="explore-title">
-    <div class="section-inner"><p class="eyebrow">Choose a destination</p><h2 id="explore-title">Explore</h2><p>Explore the world map or choose an observatory from the location list. Every destination has a detail page with known source links.</p>
-      <ExploreMap />
-      <LocationNavigation observatories={observatories} />
-      <p><a href="#observatories">Browse the full catalogue</a></p>
+    <div class="section-inner"><div class="atlas-section-heading"><h2 id="explore-title" class="eyebrow">Explore / Around the world</h2><a href="#observatories">Browse the full catalogue <span aria-hidden="true">↓</span></a></div><ExploreMap /><LocationNavigation observatories={observatories} />
+      
     </div>
   </section>
   <section id="observatories" class="home-section" aria-labelledby="catalogue-title">
-    <div class="section-inner"><p class="eyebrow">Discover and follow</p><h2 id="catalogue-title">Observatories</h2><p>All {observatories.length} public observatories. Known source types are listed below; live availability is unknown. Conditions show the last available weather cache, when present.</p><ObservatoryGrid observatories={observatories} /><p data-gallery-notice role="status"></p><button type="button" data-gallery-retry hidden>Retry cached conditions</button></div>
+    <div class="section-inner"><div class="atlas-section-heading"><h2 id="catalogue-title" class="eyebrow">Observatories / Around the world</h2><a href="#explore">Explore on the map <span aria-hidden="true">↑</span></a></div><ObservatoryGrid observatories={observatories} /><p data-favorite-notice role="status"></p><p data-stream-cache-notice role="status"></p><button type="button" data-stream-cache-retry hidden>Retry cached feed status</button><p data-gallery-notice role="status"></p><button type="button" data-gallery-retry hidden>Retry cached conditions</button><WeatherAttribution /></div>
   </section>
   <script is:inline type="application/json" id="observatory-catalogue" set:html={serializeCatalogue(observatories)} />
 </SiteLayout>
 <script>
+  import {mountFavorites} from '../lib/favorites-controller';
+  mountFavorites();
+  import {mountGalleryStreams} from '../lib/streams-controller';
   import {mountGalleryConditions} from '../lib/conditions-controller';
   const gallery=document.querySelector<HTMLElement>('#observatories');
-  if(gallery)mountGalleryConditions(gallery);
+  if(gallery){mountGalleryConditions(gallery);mountGalleryStreams(gallery);}
 </script>
 <style>
-  .home-section { min-block-size: 100%; display: grid; align-content: center; padding: clamp(1.5rem, 4vw, 3rem) max(1rem, env(safe-area-inset-right, 0px)) clamp(1.5rem, 4vw, 3rem) max(1rem, env(safe-area-inset-left, 0px)); scroll-snap-align: start; }
-  .section-inner { inline-size: 100%; max-inline-size: 70rem; margin-inline: auto; }
-  .hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 4vw, 3rem); align-items: center; }
-  h1 { font-size: clamp(2rem, 5vw, 4rem); margin-block: .5rem 1rem; }
-  h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); margin-block: .5rem 1rem; }
-  .eyebrow { color: #ffdf9c; }
-  .hero-art { inline-size: 100%; block-size: auto; pointer-events: none; }
-  .hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-block-start: 1.5rem; }
-  .primary-link { padding: .75rem 1rem; border: 1px solid #aad4ff; border-radius: .5rem; background: #294567; }
-  @media (max-aspect-ratio: 1 / 1) { .hero { grid-template-columns: minmax(0, 1fr); } .hero-art { max-inline-size: 28rem; justify-self: center; } }
+  .home-section { min-block-size: 100%; display: grid; align-content: center; padding: clamp(2rem, 5vw, 4.5rem) max(5%, env(safe-area-inset-right, 0px)) clamp(2rem, 5vw, 4.5rem) max(5%, env(safe-area-inset-left, 0px)); scroll-snap-align: start; }
+  .section-inner { inline-size: 100%; max-inline-size: 90rem; margin-inline: auto; min-inline-size: 0; }
+  #home { position: relative; isolation: isolate; }
+  #home::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(95deg, var(--color-overlay-strong), var(--color-overlay-soft) 70%); pointer-events: none; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 0 clamp(2rem, 5vw, 5rem); align-items: center; }
+  .hero-copy { min-inline-size: 0; grid-row: 1 / 3; }
+  h1 { font-size: clamp(3rem, 6.4vw, 6rem); line-height: 1.04; letter-spacing: -.035em; margin-block: 2rem 2.5rem; text-wrap: initial; }
+  h1 em { color: var(--color-accent); font-weight: 400; }
+  .eyebrow { font-size: clamp(.8rem, 1.35vw, 1.2rem); letter-spacing: .13em; }
+  .hero-copy > p:not(.eyebrow) { color: var(--color-text-secondary); font-size: clamp(1rem, 1.7vw, 1.5rem); line-height: 1.8; }
+  .hero-visual { display: contents; }
+  .hero-art { display: block; grid-column: 2; grid-row: 1; inline-size: 100%; block-size: auto; max-block-size: 18rem; object-fit: contain; pointer-events: none; }
+  .hero-caption { grid-column: 2; grid-row: 2; justify-self: end; inline-size: min(100%, 19rem); border-inline-start: 1px solid var(--color-accent); padding-inline-start: clamp(1.25rem, 2.5vw, 2.25rem); margin-block-start: 1rem; }
+  .hero-caption .eyebrow { margin-block: 0 1.5rem; }
+  .hero-caption h2 { font-size: clamp(2rem, 3vw, 3rem); line-height: 1.2; margin-block: 0 1.5rem; }
+  .hero-caption > p:last-child { color: var(--color-text-secondary); font-size: 1.25rem; line-height: 1.8; margin-block-end: 0; }
+  .hero-links { margin-block-start: 2.5rem; }
+  .primary-link { display: inline-flex; align-items: center; gap: 2rem; min-block-size: 44px; font-size: clamp(1rem, 1.5vw, 1.3rem); text-decoration: none; }
+  .primary-link:hover { text-decoration: underline; }
+  h2 { font-size: clamp(2rem, 3.1vw, 3rem); margin-block: .75rem 1.25rem; }
+  .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 2rem; margin-block-end: 2rem; }
+  .section-heading .eyebrow { margin-block-start: 0; }
+  .section-heading > p { color: var(--color-text-secondary); font-size: 1.25rem; }
+  .section-heading > a { margin-block-end: 1.25rem; font-size: 1.25rem; }
+  #observatories { align-content: start; padding-block-start: 1rem; }
+  .catalogue-note { color: var(--color-text-secondary); font-size: 1.125rem; margin-block: 0 2rem; }
+  @media (max-width: 48rem) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    .hero-copy, .hero-art { grid-column: 1; grid-row: auto; }
+    .hero-art { max-block-size: 19rem; }
+    .hero-caption { display: none; }
+    .hero-copy > p br { display: none; }
+    h1 { letter-spacing: -.02em; }
+    .section-heading { align-items: start; flex-direction: column; gap: 0; }
+    .section-heading > p, .section-heading > a, .catalogue-note { font-size: 1rem; }
+    #home::before { background: linear-gradient(var(--color-overlay-strong), var(--color-overlay-soft)); }
+  }
   @media (max-height: 36rem) { .home-section { min-block-size: min(48rem, 80svh); scroll-snap-align: none; } }
   @media (prefers-reduced-motion: reduce) { .home-section { scroll-snap-align: none; } }
+  .explore-heading { font-size: clamp(.8rem, 1.35vw, 1.2rem); margin-block: 0 1.5rem; }
+  .atlas-section-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .75rem 2rem; margin-block-end: 1.5rem; }
+  .atlas-section-heading h2, .atlas-section-heading a { margin: 0; font-size: clamp(1rem, 1.35vw, 1.2rem); }
 </style>

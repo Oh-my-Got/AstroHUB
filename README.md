@@ -1,6 +1,6 @@
-# Observatory Live
+# AstroHUB
 
-**Observatory Live** is a web portal for exploring astronomical observatories, their public observation feeds and current observing conditions from home.
+**AstroHUB** (formerly Observatory Live) is a web portal for exploring astronomical observatories, their public observation feeds and current observing conditions from home.
 
 The project is coursework for the module **Web Development and User Experience (UFCE4W-30-2, 2026/2027)**.
 
@@ -14,7 +14,7 @@ See [shell verification](docs/V0_5_SHELL.md).
 Target architecture updated 2026-10-06 (later slices remain pending): static home with
 `#home`, `#explore`, `#observatories`; runtime SSR detail and `/account`; deferred React map,
 shared cards/aggregate reads, CSS aspect-ratio navigation and container-query density.
-V0.6 prerendered discovery and shared catalogue cards are implemented and verified; see [home verification](docs/V0_6_HOME.md). V0.7 observing conditions and persistent cache are implemented and verified; see [conditions verification](docs/V0_7_CONDITIONS.md). V0.8 deferred React/Leaflet map and responsive textual navigation are implemented and verified; see [map verification](docs/V0_8_MAP.md). Real account, favourites and live-feed status remain later work.
+V0.6 prerendered discovery and shared catalogue cards are implemented and verified; see [home verification](docs/V0_6_HOME.md). V0.7 observing conditions and persistent cache are implemented and verified; see [conditions verification](docs/V0_7_CONDITIONS.md). V0.8 deferred React/Leaflet map and responsive textual navigation are implemented and verified; see [map verification](docs/V0_8_MAP.md). V0.9 core account/authentication is complete; recent-authentication security hardening is deferred. See [auth verification and setup](docs/V0_9_AUTH.md). V0.10 favorites persistence, shared controls and SSR account list are implemented and verified; see [favorites verification](docs/V0_10_FAVORITES.md). V0.11 YouTube status/cache and explicitly activated player are implemented and verified; see [stream verification](docs/V0_11_STREAMS.md). Final catalogue population remains V0.12.
 
 Validated stack:
 
@@ -22,7 +22,7 @@ Validated stack:
 - **Node.js + TypeScript** backend
 - **PostgreSQL** database
 
-The package manager is npm and the ORM is Prisma. Map library, session implementation and deployment target remain open.
+The package manager is npm and the ORM is Prisma. Leaflet and PostgreSQL/Prisma sessions are selected (ADR-026/027); deployment target remains open.
 
 ## Product concept
 
@@ -34,7 +34,7 @@ The public site is centred around a semantic home document with native scrolling
 
 Public observatory detail pages provide stable catalogue information plus dynamic widgets such as observing conditions, live-feed status and user favourites.
 
-The visual design uses a persistent star-field background. Hero-only planet artwork is a separate transparent asset layer that scrolls away with the hero.
+The visual design uses a persistent star-field background. The approved visual contract is [Visual Design Architecture](docs/VISUAL_DESIGN_ARCHITECTURE.md). D1 defines shared tokens and typography; D2 replaces the existing hero artwork with a vintage satellite.
 
 ## Core principles
 
@@ -154,3 +154,7 @@ The local-mode commands assume SITE_URL is also blank/absent in frontend/.env.
 These V0.3 instructions are historical static-build evidence. Current production startup
 uses npm run start and requires backend/PostgreSQL for runtime detail. Home/catalogue and
 sitemap remain build snapshots; detail changes require no rebuild. See [V0.4 runtime guide](docs/V0_4_RUNTIME.md).
+
+## V0.12 catalogue
+
+The approved 12-observatory catalogue, import commands and verification are documented in [V0.12](docs/V0_12_CATALOGUE.md). `db:seed` now imports the full selection; rebuild the frontend after catalogue changes.

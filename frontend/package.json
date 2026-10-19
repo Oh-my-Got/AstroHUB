@@ -21,7 +21,11 @@
     "test:conditions": "node --test test/conditions.test.mjs",
     "test:conditions-browser": "node test/conditions-browser.test.mjs",
     "test:map-data": "node --test test/map-data.test.mjs",
-    "test:map": "node test/map.test.mjs"
+    "test:map": "node test/map.test.mjs",
+    "test:account": "node --env-file=../backend/.env test/account.test.mjs",
+    "test:favorites": "node --env-file=../backend/.env test/favorites.test.mjs",
+    "test:streams": "node --env-file=../backend/.env test/streams.test.mjs",
+    "test:streams-live": "node --env-file=../backend/.env test/streams-live.test.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.6",

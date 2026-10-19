@@ -4,12 +4,21 @@ interface Props { slug: string; }
 const {slug}=Astro.props;
 ---
 <section class="detail-conditions" data-conditions-slug={slug} aria-labelledby="conditions-heading">
-  <h2 id="conditions-heading">Observing conditions</h2><ConditionsSummary />
+  <h2 id="conditions-heading">The sky right now</h2><ConditionsSummary />
   <noscript><p>Enable JavaScript to load weather conditions. Observatory information and source links remain available.</p></noscript>
-  <p data-conditions-notice role="status"></p><button type="button" hidden>Update conditions</button>
+  <p data-conditions-notice role="status"></p><button type="button" hidden aria-label="Update conditions" title="Update conditions">↺</button>
 </section>
 <script>
   import {mountDetailConditions} from '../lib/conditions-controller';
   document.querySelectorAll<HTMLElement>('[data-conditions-slug]').forEach(root=>mountDetailConditions(root,root.dataset.conditionsSlug!));
 </script>
-<style>.detail-conditions { border: 1px solid #91b8e244; border-radius: 1rem; padding: 1.25rem; margin-block: 1.5rem; min-block-size: 12rem; } button { font: inherit; color: #f1f5ff; background: #294567; border: 1px solid #aad4ff; border-radius: .5rem; padding: .75rem 1rem; cursor: pointer; } button:focus-visible { outline: 3px solid #ffdb85; } button:disabled { opacity: .7; cursor: wait; }</style>
+<style>
+  .detail-conditions { position: relative; border: var(--border-thin); border-radius: var(--radius-panel); padding: clamp(1.25rem, 2vw, 2rem);  background: var(--color-surface); }
+  .eyebrow { font-size: .75rem; margin-block: 0 .75rem; }
+  h2 { padding-inline-end: 2.5rem; font-size: 2rem; margin-block: 0 1.25rem; }
+  noscript, [data-conditions-notice] { font-size: var(--text-small); color: var(--color-text-secondary); }
+  button { position: absolute; inset-block-start: clamp(.75rem, 1.5vw, 1.5rem); inset-inline-end: clamp(.75rem, 1.5vw, 1.5rem); display: grid; place-items: center; inline-size: 44px; block-size: 44px; font: inherit; font-size: 1.6rem; min-block-size: 44px; color: var(--color-accent); background: var(--color-bg); border: 1px solid var(--color-accent); border-radius: var(--radius-small); padding: 0; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--color-focus); } button:disabled { opacity: .7; cursor: wait; }
+  button[hidden] { display: none; }
+  [data-conditions-notice]:empty { display: none; }
+</style>

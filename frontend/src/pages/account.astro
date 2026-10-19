@@ -1,8 +1,194 @@
 ---
+import WeatherAttribution from '../components/WeatherAttribution.astro';
+import ObservatoryGrid from '../components/ObservatoryGrid.astro';
+import {normalizeCatalogue,type CatalogueObservatory} from '../lib/catalogue';
 import SiteLayout from '../layouts/SiteLayout.astro';
-export const prerender = true;
+import AuthContext from '../components/AuthContext.astro';
+import {authRequest,copyCookies,messages,type AccountSnapshot} from '../lib/account-server';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('Referrer-Policy','same-origin');
+let snapshot:AccountSnapshot|undefined;
+let error='',email='',operation='';
+let returnTo=Astro.url.searchParams.get('returnTo')??'/account';
+let observatoryId=Astro.url.searchParams.get('observatoryId')??'';
+let unavailable=false;
+if(Astro.request.method==='POST') {
+  try {
+    const text=await Astro.request.text();
+    if(new TextEncoder().encode(text).length>16384)throw new Error();
+    const form=new URLSearchParams(text);
+    operation=form.get('operation')??'';
+    if(!['login','register','logout','password','reauth','google'].includes(operation))throw new Error();
+    returnTo=form.get('returnTo')??'/account';observatoryId=form.get('observatoryId')??'';
+    email=(form.get('email')??'').slice(0,254);
+    const result=await authRequest(operation,Astro.request,text);
+    copyCookies(result,Astro.response.headers);
+    const data=await result.json();
+    if(result.ok && typeof data.redirect==='string') {
+      Astro.response.status=303;
+      Astro.response.headers.set('Location',data.redirect);
+      return new Response(null,{status:303,headers:Astro.response.headers});
+    }
+    error=messages[data.error]??messages.service_unavailable;
+    Astro.response.status=result.status;
+    if(result.headers.has('Retry-After'))Astro.response.headers.set('Retry-After',result.headers.get('Retry-After')!);
+  } catch {error=messages.service_unavailable;Astro.response.status=503;}
+} else if(Astro.request.method!=='GET') {
+  return new Response('Method not allowed',{status:405,headers:{Allow:'GET, POST','Cache-Control':'private, no-store'}});
+} else {
+  const code=Astro.url.searchParams.get('authError');
+  if(code)error=messages[code]??messages.invalid_flow;
+}
+try {
+  const result=await authRequest('session',Astro.request);
+  if(!result.ok)throw new Error();
+  snapshot=await result.json();
+  copyCookies(result,Astro.response.headers);
+} catch {unavailable=true;Astro.response.status=503;error=messages.service_unavailable;}
+const context={csrf:snapshot?.csrf??'',returnTo,observatoryId};
+const user=snapshot?.user;
+let favorites:CatalogueObservatory[]=[];
+let favoritesError=false;
+const favoriteNotice=Astro.url.searchParams.get('favoriteError')==='observatory_unavailable'
+  ? 'That observatory is no longer available. It was not saved.'
+  : Astro.url.searchParams.has('favoriteError')?'Could not save your observatory. Retry below.':'';
+if(user && !unavailable) {
+  try {
+    const result=await authRequest('favorites',Astro.request);
+    copyCookies(result,Astro.response.headers);
+    if(result.status===401)return Astro.redirect('/account/',303);
+    if(!result.ok)throw new Error();
+    const data=await result.json();
+    favorites=normalizeCatalogue(data.observatories);
+    if(snapshot)snapshot.csrf=data.csrf;
+  } catch {favoritesError=true;}
+}
+const invalid=(name:string)=>operation===name && !!error;
 ---
-<SiteLayout title="Account | Observatory Live" description="Account and favorites features are being prepared." noindex mainLabel="Account">
-  <section id="account"><h1>Account</h1><p>Account access is being prepared. You can browse observatories without an account.</p></section>
-  <section id="favorites"><h2>Favorites</h2><p>Saving observatories will be available with account access.</p><a href="/#observatories">Browse observatories</a></section>
+<SiteLayout title="Account | AstroHUB" description="Sign in and manage your AstroHUB account." noindex mainLabel="Account" account={{kind:unavailable?'unknown':user?'authenticated':'guest'}} editorial>
+  <div class="account-layout">
+    <section id="account" aria-labelledby="account-title">
+      <header class="account-heading"><p class="eyebrow">Your observer account</p><h1 id="account-title">Always looking up.</h1><p>{user ? 'Your account, your collection, your next discovery.' : 'Keep the places that inspire you. Your personal atlas starts here.'}</p></header>
+      {error && <p id="auth-error" role="alert">{error}</p>}
+      {unavailable ? <p><a href="/account/">Retry account service</a></p> : !user ? <>
+        <p class="account-intro">Sign in to manage your account.</p><div class="auth-options">
+        <form class="google-login" method="post" action="/account/">
+          <AuthContext {...context}/><input type="hidden" name="operation" value="google"/><input type="hidden" name="intent" value="login"/>
+          <button disabled={!snapshot?.googleAvailable}>Continue with Google</button>
+        </form>
+        {!snapshot?.googleAvailable && <p class="google-notice">Google sign-in is currently unavailable. You can use email and password.</p>}
+        <form method="post" action="/account/" aria-labelledby="login-title">
+          <h2 id="login-title">Log in</h2><AuthContext {...context}/><input type="hidden" name="operation" value="login"/>
+          <label for="login-email">Email</label><input id="login-email" name="email" type="email" autocomplete="username" required maxlength="254" value={operation==='login'?email:''} aria-invalid={invalid('login')} aria-describedby={invalid('login')?'auth-error':undefined}/>
+          <label for="login-password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="1024" aria-invalid={invalid('login')} aria-describedby={invalid('login')?'auth-error':undefined}/>
+          <button>Log in</button>
+        </form>
+        <form method="post" action="/account/" aria-labelledby="register-title">
+          <h2 id="register-title">Create an account</h2><AuthContext {...context}/><input type="hidden" name="operation" value="register"/>
+          <label for="register-email">Email</label><input id="register-email" name="email" type="email" autocomplete="username" required maxlength="254" value={operation==='register'?email:''} aria-invalid={invalid('register')} aria-describedby={invalid('register')?'auth-error':undefined}/>
+          <p id="password-help">Use at least 12 characters. Maximum 1024 UTF-8 bytes; very long non-Latin passwords may reach the limit sooner.</p>
+          <label for="register-password">Password</label><input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024" aria-invalid={invalid('register')} aria-describedby={invalid('register')?'auth-error password-help':'password-help'}/>
+          <label for="register-confirm">Confirm password</label><input id="register-confirm" name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024" aria-invalid={invalid('register')} aria-describedby={invalid('register')?'auth-error':undefined}/>
+          <button>Create account</button>
+        </form></div>
+      </> : <>
+        <div class="account-settings"><div class="identity-card"><div class="identity-heading"><span class="observer-mark" aria-hidden="true">✦</span><p>Signed in as <strong>{user.email}</strong></p></div>
+        {!snapshot?.googleAvailable && <p>Google sign-in is currently unavailable.</p>}
+        <form method="post" action="/account/"><AuthContext {...context}/><input type="hidden" name="operation" value="logout"/><button>Log out</button></form></div><div class="security-panel"><p class="eyebrow">Account access</p><p class="access-explanation">{!user.hasPassword ? 'Add a password to sign in with either Google or email and password. Confirm your identity with Google before adding it.' : !user.hasGoogle ? 'Connect Google to sign in with either Google or your existing email and password. Confirm your identity with your current password before connecting it.' : 'Your account supports both Google and email with password.'}</p>
+        {!snapshot?.recent ? <>
+          <h2>Confirm your identity</h2>
+          {user.hasPassword && <form method="post" action="/account/">
+            <AuthContext {...context}/><input type="hidden" name="operation" value="reauth"/>
+            <input type="hidden" name="email" value={user.email}/>
+            <label for="reauth-password">Current password</label><input id="reauth-password" name="password" type="password" autocomplete="current-password" required maxlength="1024" aria-invalid={invalid('reauth')} aria-describedby={invalid('reauth')?'auth-error':undefined}/>
+            <button>Confirm with password</button>
+          </form>}
+          {user.hasGoogle && <form method="post" action="/account/"><AuthContext {...context}/><input type="hidden" name="operation" value="google"/><input type="hidden" name="intent" value="reauth"/><button disabled={!snapshot?.googleAvailable}>Confirm with Google</button></form>}
+        </> : <>
+        {snapshot?.recent && !user.hasGoogle && user.hasPassword && <form method="post" action="/account/"><AuthContext {...context}/><input type="hidden" name="operation" value="google"/><input type="hidden" name="intent" value="link"/><h2>Connect Google</h2><label for="link-password">Current password</label><input id="link-password" name="password" type="password" autocomplete="current-password" required maxlength="1024"/><button disabled={!snapshot?.googleAvailable}>Connect Google</button></form>}
+        {user.hasPassword && user.hasGoogle && <p>Both sign-in methods are already connected.</p>}
+        {!user.hasPassword && snapshot?.recent && <form method="post" action="/account/" aria-labelledby="set-password-title">
+          <h2 id="set-password-title">Set a password</h2><AuthContext {...context}/><input type="hidden" name="operation" value="password"/>
+          <p id="set-password-help">Use at least 12 characters (maximum 1024 UTF-8 bytes).</p>
+          <label for="new-password">New password</label><input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024" aria-invalid={invalid('password')} aria-describedby={invalid('password')?'auth-error set-password-help':'set-password-help'}/>
+          <label for="new-confirm">Confirm password</label><input id="new-confirm" name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024" aria-invalid={invalid('password')} aria-describedby={invalid('password')?'auth-error':undefined}/>
+          <button>Set password</button>
+        </form>}
+        </>}</div></div>
+      </>}
+    </section>
+    <section id="favorites" aria-labelledby="favorites-title" data-favorites-owner data-user-id={user?.id}>
+      <header class="collection-heading"><div><p class="eyebrow">Your personal atlas</p><h2 id="favorites-title" tabindex="-1">Favorites</h2></div><a href="/#observatories">Browse observatories</a></header>
+      <p data-favorite-notice role="status">{favoritesError?'Favorites could not be loaded. Please retry.':favoriteNotice}</p>
+      {unavailable ? <p>Account information is temporarily unavailable.</p> : !user ? <div class="collection-prompt"><span class="collection-star" aria-hidden="true">♡</span><div><h3>Make room for wonder.</h3><p>Log in or create an account to save observatories.</p><a href="/account/?returnTo=%2Faccount%23favorites#account">Sign in for favorites ↗</a></div></div> : <>
+        {(favoritesError || favoriteNotice) && <p><a href="/account/#favorites">Reload favorites</a></p>}
+        {observatoryId && <form method="post" action="/api/favorites/"><input type="hidden" name="csrf" value={snapshot?.csrf}/><input type="hidden" name="action" value="add"/><input type="hidden" name="observatoryId" value={observatoryId}/><button>Save this observatory</button></form>}
+        {snapshot?.pendingFavoriteId && <form method="post" action="/api/favorites/"><input type="hidden" name="csrf" value={snapshot.csrf}/><input type="hidden" name="action" value="pending"/><button>Retry saving your observatory</button></form>}
+        <p data-stream-cache-notice role="status"></p><button type="button" data-stream-cache-retry hidden>Retry cached feed status</button>
+        <p data-gallery-notice role="status"></p><button type="button" data-gallery-retry hidden>Retry cached conditions</button>
+
+        <ObservatoryGrid observatories={favorites} favoriteCsrf={snapshot?.csrf} favoriteSaved emptyMessage={favoritesError?'Your saved list is temporarily unavailable.':'No saved observatories yet.'}/>
+        <p data-favorites-empty hidden>No saved observatories yet.</p>
+      </>}
+
+      <WeatherAttribution />
+    </section>
+  </div>
 </SiteLayout>
+<script>
+  import {mountFavorites} from '../lib/favorites-controller';
+  mountFavorites(true);
+  import {mountGalleryStreams} from '../lib/streams-controller';
+  const favoriteList=document.querySelector<HTMLElement>('[data-favorites-owner]');
+  import {mountGalleryConditions} from '../lib/conditions-controller';
+  if(favoriteList?.dataset.userId){mountGalleryStreams(favoriteList);mountGalleryConditions(favoriteList);}
+  window.addEventListener('pageshow',event=>{if(event.persisted)window.location.reload();});
+</script>
+<style>
+  .account-layout { display: grid; gap: clamp(3rem, 6vw, 5rem); }
+  section { min-inline-size: 0; }
+  .account-heading { max-inline-size: 54rem; margin-block-end: 2rem; }
+  .account-heading h1 { font-size: clamp(2.75rem, 5.4vw, 5.5rem); line-height: 1.08; margin-block: 1.25rem 1.5rem; }
+  .account-heading > p:last-child { color: var(--color-text-secondary); font-size: clamp(1.1rem, 1.7vw, 1.4rem); line-height: 1.8; }
+  .account-intro { color: var(--color-text-secondary); }
+  .auth-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1.5rem 2rem; max-inline-size: 72rem; }
+  .auth-options .google-login { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; background: none; max-inline-size: 28rem; }
+  .google-notice { grid-column: 1 / -1; margin: 0; color: var(--color-text-secondary); font-size: var(--text-small); }
+  form { display: grid; gap: .65rem; margin-block: 0; padding: clamp(1.25rem, 2.5vw, 2rem); border: var(--border-thin); background: var(--color-surface); border-radius: var(--radius-panel); min-inline-size: 0; }
+  form h2 { font-size: 2rem; margin-block: 0 1rem; }
+  form p { color: var(--color-text-secondary); font-size: .85rem; line-height: 1.8; }
+  label { color: var(--color-text-secondary); font-size: var(--text-small); margin-block-start: .25rem; }
+  input, button { font: inherit; min-block-size: 44px; max-inline-size: 100%; min-inline-size: 0; padding: .75rem 1rem; border: 1px solid var(--color-control-border); border-radius: var(--radius-small); }
+  input { inline-size: 100%; background: var(--color-bg); color: var(--color-text-primary); }
+  button { color: var(--color-accent); background: var(--color-bg); border-color: var(--color-accent); cursor: pointer; margin-block-start: .5rem; }
+  button:hover:not(:disabled) { color: var(--color-text-primary); background: var(--color-surface-alt); }
+  button:disabled { opacity: .65; cursor: default; }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+  [aria-invalid="true"] { border-color: var(--color-error); }
+  #auth-error { padding: 1.25rem; border: 1px solid var(--color-error); background: var(--color-surface); color: var(--color-error); border-radius: var(--radius-panel); margin-block: 1.5rem; }
+  .account-settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 2rem; align-items: start; }
+  .identity-card, .security-panel { min-inline-size: 0; background: var(--color-surface); border: var(--border-thin); border-radius: var(--radius-panel); padding: clamp(1.25rem, 2.5vw, 2rem); }
+  .identity-card strong { display: block; font-weight: 400; color: var(--color-text-primary); font-size: 1.25rem; margin-block-start: .5rem; }
+  .identity-card p, .identity-card li, .security-panel > p:not(.eyebrow) { color: var(--color-text-secondary); }
+  .identity-card h2, .security-panel h2 { font-size: 1.75rem; margin-block: 1.5rem 1rem; }
+  .identity-card ul { padding-inline-start: 1.25rem; }
+  .observer-mark { display: grid; place-items: center; inline-size: 4rem; block-size: 4rem; border: 1px solid var(--color-accent); border-radius: 50%; color: var(--color-accent); font-size: 2.5rem; margin-block: 1.5rem; }
+  .security-panel form { padding: 1.25rem 0; margin: 0; background: none; border: 0; border-block-end: var(--border-thin); border-radius: 0; }
+  .security-panel form:last-child { border: 0; padding-block-end: 0; }
+  #favorites { border-block-start: var(--border-thin); padding-block-start: 2rem; }
+  .collection-heading { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: end; justify-content: space-between; margin-block-end: 1.5rem; }
+  .collection-heading h2 { font-size: clamp(2rem, 3.1vw, 3rem); margin-block: .75rem 0; }
+  .collection-heading > a { font-size: 1.2rem; }
+  .collection-heading .eyebrow { margin-block: 0; }
+
+  .collection-prompt { display: flex; gap: 2rem; align-items: center; padding: clamp(1.5rem, 4vw, 3rem); border: var(--border-thin); border-radius: var(--radius-panel); background: var(--color-surface); }
+  .collection-star { color: var(--color-accent); font-size: 3rem; }
+  .collection-prompt h3 { font-size: 2rem; margin-block: 0 .75rem; }
+  .collection-prompt p { color: var(--color-text-secondary); }
+  @media (max-width: 48rem) { .auth-options, .account-settings { grid-template-columns: minmax(0, 1fr); } .auth-options .google-login { max-inline-size: none; } .collection-prompt { align-items: start; gap: 1rem; } .collection-star { font-size: 2rem; } }
+  .identity-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem; align-items: center; margin-block-end: 1.5rem; }
+  .identity-heading .observer-mark, .identity-heading p { margin: 0; }
+  .identity-heading strong { overflow-wrap: anywhere; }
+  .identity-card > form { padding: 0; border: 0; background: none; }
+</style>

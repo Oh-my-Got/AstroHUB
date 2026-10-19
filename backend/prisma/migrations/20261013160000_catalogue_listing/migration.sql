@@ -1,0 +1,1 @@
+ALTER TABLE "observatories" ADD COLUMN "listed" BOOLEAN NOT NULL DEFAULT true;

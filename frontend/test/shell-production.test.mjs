@@ -24,7 +24,7 @@ try{
  }
  await page.goto(base+'/#observatories');
  await page.getByRole('link',{name:'Favorites',exact:true}).click(); await page.locator('#favorites').waitFor();
- assert.ok(page.url().endsWith('/account/#favorites'));
+ assert.ok(page.url().endsWith('/account/?returnTo=%2Faccount%23favorites#favorites'));
  await page.goBack();assert.ok(page.url().endsWith('/#observatories'));
  await page.goto(base+'/observatories/paranal/');
  assert.ok(await page.getByRole('link',{name:/Open source:/}).count());

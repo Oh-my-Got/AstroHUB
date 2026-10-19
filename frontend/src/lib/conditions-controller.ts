@@ -1,18 +1,21 @@
-import {createGalleryCacheReader} from './gallery-cache';
+import {formatDateTime} from './date-time';
+import {catalogueCache} from './catalogue-cache';
 import { normalizeConditions, effectiveConditions, conditionsText, type Conditions } from './conditions';
 export function patchConditions(root: HTMLElement, value: Conditions) {
   const conditions=effectiveConditions(value), data=conditions.data;
   const setText=(element:Element|null,text:string)=>{if(element&&element.textContent!==text)element.textContent=text;};
   root.dataset.conditionsState=conditions.state;
+  const cloud=root.closest('.observatory-card')?.querySelector<HTMLElement>('[data-cloud-cover]');
+  if(cloud){const value=cloud.querySelector('[data-condition-field]');if(value)value.textContent=data?.cloudCoverPercent==null?'Unknown':`${data.cloudCoverPercent} %`;cloud.hidden=data?.cloudCoverPercent==null;cloud.title=conditions.state==='stale'?'Cloud cover · Stale cached data':'Cloud cover';}
   setText(root.querySelector('[data-condition-status]'),conditionsText(conditions));
   const units={temperatureC:'°C',humidityPercent:'%',cloudCoverPercent:'%',windSpeedKmh:'km/h'} as const;
   for(const [key,unit] of Object.entries(units))setText(root.querySelector(`[data-condition-field="${key}"]`),data?.[key as keyof typeof units]==null?'Unknown':`${data[key as keyof typeof units]} ${unit}`);
   for(const key of ['observedAt','fetchedAt','expiresAt'] as const){
     const element=root.querySelector<HTMLTimeElement>(`[data-condition-time="${key}"]`);
     const text=key==='observedAt'?data?.observedAt:conditions[key];
-    setText(element,text??'');if(element)element.dateTime=text??'';
+    setText(element,formatDateTime(text));if(element)element.dateTime=text??'';
   }
-  root.querySelectorAll<HTMLElement>('dl,.conditions-times,[data-condition-source]').forEach(element=>{element.hidden=!data;});
+  root.querySelectorAll<HTMLElement>('dl,.conditions-times').forEach(element=>{element.hidden=!data;});
 }
 export async function readConditions(url:string):Promise<unknown>{
   const response=await fetch(url,{signal:AbortSignal.timeout(10000),cache:'no-store',redirect:'error'});
@@ -37,7 +40,7 @@ export function mountDetailConditions(root:HTMLElement,slug:string){
   button.hidden=false;button.addEventListener('click',()=>{void load();});void load();
 }
 
-const galleryCache=createGalleryCacheReader(()=>readConditions('/api/conditions/cache/'));
+const galleryCache={async load(retry=false){return ((await catalogueCache.load(retry)) as {conditions:unknown}).conditions;}};
 
 export function mountGalleryConditions(gallery:HTMLElement){
   let request:Promise<void>|undefined;

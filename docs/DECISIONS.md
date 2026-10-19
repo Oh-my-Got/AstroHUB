@@ -763,3 +763,45 @@ Use stable Leaflet 1.9.4 with the official Astro React integration. React owns i
 Use public OpenStreetMap raster tiles with visible attribution, browser-default caching/referrer behaviour and no tile prefetch/offline download. [Leaflet stable release](https://leafletjs.com/download.html) and [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/) were checked on 2026-10-07. Automated tests intercept tiles locally, including error cases, rather than exercising public servers with pan/zoom bots.
 
 Keep ordinary prerendered location/detail links outside the island. Narrow layouts show a visible list; wide layouts retain native disclosure. Disable scroll-wheel zoom and default touch dragging so the map does not capture page scroll. Explicit interaction controls enable drag/pinch/keyboard panning; Escape disables interaction. Controls have accessible names and visible focus; motion is disabled. Nearby markers can share a safe DOM popup containing all detail links and an explicit zoom action. Library, hydration or tile failure remains local to the map.
+
+## ADR-027 — V0.9 server authentication
+
+**Status:** Session/store and timing choices approved by the user on 2026-10-08.
+
+Use the existing PostgreSQL/Prisma boundary, Node crypto opaque 256-bit tokens, SHA-256 token hashes, fixed 90-day absolute expiry, rotation every 7 days and a 10-minute recent-authentication window. Constants live in backend/src/auth-config.ts. No extra session framework/store is needed. A lineage row lock serializes rotation, revocation and sensitive changes. Periodic rotation permits a 30-second predecessor overlap without minting another successor or extending expiry; sensitive rotation retires all predecessors immediately. Logout revokes the lineage even when presented an old/expired token. Late response cookies remain invalid after revocation.
+
+Use Argon2id via node-argon2 (64 MiB, 3 iterations, parallelism 1), a 12-character minimum and 1024-byte maximum, no trimming of passwords. Normalize email by trim/lowercase with an ASCII syntax policy; retain dots and plus suffixes. Database unique constraints and a check requiring at least one login method enforce identity invariants. Use dummy Argon2 verification for unknown/no-password users.
+
+Use openid-client with PKCE, single-use DB state, browser binding, nonce, issuer/audience/expiry and explicit signature verification. Google login, explicit linking and reauthentication are distinct server intents. Link/reauth record both user and session lineage; changing or revoking the initiating session rejects callback. Google email never links identities. Reauthentication requests the documented auth_time claim with select_account and accepts only the linked subject with provider authentication within the approved 10-minute window. Missing/stale auth_time fails closed; the user must sign in at Google again and retry. Actual provider behavior remains a live acceptance check once OAuth credentials are configured.
+
+Astro handles same-origin HTML POST/303 and runtime account SSR; backend alone accesses PostgreSQL and OAuth secrets. Public home/detail retain neutral account navigation rather than fetching personal state. Private account/auth responses are no-store. Production requires HTTPS, __Host- cookies, Secure/HttpOnly/Lax/Path=/; loopback development uses unprefixed cookies without Secure. A separate HttpOnly random browser cookie binds CSRF digests and OAuth state; mutations additionally require exact Origin. Account uses same-origin Referrer-Policy so browser POST retains Origin; OAuth callback uses no-referrer. The current single backend process applies a bounded 60/minute transport-peer auth limit; behind the Astro proxy this is an aggregate cap. Multi-instance deployment needs a shared rate limiter before production scaling.
+
+V0.9 retains a validated desired-add observatory ID on the session; it does not create favorite records. V0.10 owns consumption, DB existence checks and favorite UI. Current authenticated favorites text describes the unavailable feature rather than asserting a DB-backed empty list.
+
+References checked 2026-10-08: [Argon2](https://github.com/ranisalt/node-argon2), [openid-client signature checks](https://github.com/panva/openid-client/blob/main/docs/functions/enableNonRepudiationChecks.md), [Google OIDC parameters](https://developers.google.com/identity/openid-connect/reference).
+
+
+## ADR-028 — V0.11 YouTube status and activation boundary (2026-10-13)
+
+User approved YouTube for the first provider. Use known video IDs with videos.list (one quota unit per request), no channel search/scraping. Only backend reads YOUTUBE_API_KEY. Fresh status TTL is 15 minutes; stale data expires completely after 24 hours. Persist normalized status only, never video/audio or remote thumbnails. A sequential batch of at most 20 feeds runs every 15 minutes independently of visits; detail enrichment can refresh the same deduplicated entry. Home/account only read an aggregate cache. Single-process provider guard limits starts to 30/minute, 4,000/day and backs off globally after API errors; deployment across processes needs coordinated quota management.
+
+Player SDK and iframe load only after explicit activation, with autoplay disabled, normal YouTube controls/branding, source links and local errors. No player in cards. Preserve HTTP Referer identifying the app. No claims of live provider acceptance without a configured key and a real feed check. Final catalogue selection remains V0.12.
+
+References checked 2026-10-13: [videos.list](https://developers.google.com/youtube/v3/docs/videos/list), [video fields](https://developers.google.com/youtube/v3/docs/videos), [player API](https://developers.google.com/youtube/iframe_api_reference), [minimum functionality](https://developers.google.com/youtube/terms/required-minimum-functionality), [data policies](https://developers.google.com/youtube/terms/developer-policies). Stored API metadata is cleared after 24 hours (stricter than the documented 30-day maximum). Public deployment still requires the applicable terms/privacy disclosures and a correctly restricted API key.
+
+## ADR-029 — V0.12 curated geographical selection (2026-10-14)
+
+User approved the revised [12-observatory list](V0_12_CATALOGUE.md): 10 countries, nine northern sites and three southern sites, including Siding Spring in Australia. Prioritize geographical diversity; retain same-country sites only with substantial separation and prefer regular streams for comparable locations. Camera pages are not labelled continuous video without evidence.
+
+Versioned backend seed material records factual provenance and media constraints; PostgreSQL remains the application source of truth. Insert-only core/feed import preserves manual edits and disabled feeds. Two explicit guarded adjustments retire Paranal from the public selection and correct only the historical La Silla coordinate pair. A `listed` boolean controls discovery/sitemap, not access: retained detail URLs and favorites continue to work. No deletion or cascading loss of user favorites. Mont-Megantic uses an accessible official reserve camera page after the original site failed HTTPS validation.
+
+
+## ADR-030 — Explicit identity confirmation (2026-10-18)
+
+User approved replacing the Google auth_time dependency with explicit application-level confirmation. Google-only users must complete a separate browser/session-bound reauth flow with prompt=select_account; the verified returned sub must match the existing googleSub. Only this intent marks authenticatedAt now, rotates the session and permits first-password creation for ten minutes. Ordinary Google login never grants or renews this permission, even if auth_time is present. Account selection does not guarantee Google credential re-entry; this is the accepted confirmation policy, not a claim of provider-forced reauthentication.
+
+Password accounts must re-enter their current password when starting each Google link flow, even with a recent session. The callback remains bound to the initiating user and session lineage, rejects an identity owned by another user or a conflicting existing sub, and rotates the session after linking. State/nonce/PKCE/signature checks, one-use flow expiry, CSRF and conditional first-password writes remain required. No email-based automatic linking. Google Session age claims configuration is no longer an acceptance dependency for this design.
+
+## ADR-031 — AstroHUB name and visual foundation (2026-10-18)
+
+User renamed Observatory Live to **AstroHUB** and requested the first visual implementation slice. AstroHUB is the current interface and metadata name; historical milestone evidence retains its original name. D1 implements shared design tokens, serif display / sans-serif UI typography, surface rules and accessible control states. Composition, approved background and vintage satellite integration remain D2; Detail/Account composition remains D3 and final visual QA remains D4. No stack, route or deployment decision changes.

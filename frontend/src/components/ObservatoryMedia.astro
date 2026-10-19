@@ -1,0 +1,38 @@
+---
+import { Image } from 'astro:assets';
+import placeholder from '../assets/observatory-placeholder.webp';
+import type {Feed} from '../lib/observatories';
+interface Props {feeds:Feed[];}
+const feeds=Astro.props.feeds.filter(feed=>feed.provider==='YouTube'&&feed.type==='video'&&/^[A-Za-z0-9_-]{11}$/.test(feed.embedRef??''));
+---
+<section class="observatory-media" aria-labelledby="media-heading" data-media>
+ <div class="media-heading-row"><h2 id="media-heading">A window into the night</h2><slot name="heading-actions" /></div>
+ <div class="media-stage" data-media-stage><Image class="media-facade" src={placeholder} alt="" widths={[480, 800, 1200]} sizes="(max-width: 58rem) 90vw, 60vw" loading="eager" /><div class="media-intro"><span class="facade-symbol" aria-hidden="true">✦</span></div></div>
+ {feeds.length?<>
+  <ul>{feeds.map(feed=><li><button type="button" hidden data-play-video={feed.embedRef} data-title={feed.title}>Open player: {feed.title}</button></li>)}</ul>
+  <button type="button" data-close-player hidden>Close player</button>
+  <p data-player-notice role="status"></p>
+ </>:<p>Embedded video is not available for these sources. Open an observation feed below.</p>}
+</section>
+<script>
+ import {mountPlayer} from '../lib/player-controller';
+ document.querySelectorAll<HTMLElement>('[data-media]').forEach(mountPlayer);
+</script>
+<style>
+  .observatory-media { min-inline-size: 0; }
+  .eyebrow { margin-block: 0 .75rem; font-size: .8rem; }
+  h2 { font-size: clamp(1.75rem, 2.6vw, 2.5rem); margin-block: 0 1.5rem; }
+  .media-stage { position: relative; isolation: isolate; inline-size: 100%; min-inline-size: 0; aspect-ratio: 16 / 10; min-block-size: 200px; display: grid; place-items: center; background: var(--color-surface); border: var(--border-thin); border-radius: var(--radius-panel); overflow: hidden; text-align: center; }
+  .media-facade { position: absolute; z-index: -1; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; opacity: .42; }
+  .media-intro { padding: 1.5rem; max-inline-size: 30rem; }
+  .facade-symbol { display: block; color: var(--color-accent); font-size: 3rem; }
+  .media-intro p { font-size: clamp(1rem, 1.6vw, 1.3rem); line-height: 1.8; }
+  .media-stage :global(iframe) { display: block; inline-size: 100%; block-size: 100%; min-block-size: 200px; border: 0; }
+  .observatory-media > p:not(.eyebrow) { color: var(--color-text-secondary); font-size: var(--text-small); line-height: 1.8; }
+  ul { list-style: none; padding: 0; } li { border-block-start: var(--border-thin); padding-block: 1rem; margin: 0; } li + li { margin-block-start: 0; } li a { display: block; margin-block-start: .75rem; font-size: var(--text-small); }
+  button { font: inherit; min-block-size: 44px; padding: .75rem 1rem; color: var(--color-accent); background: var(--color-bg); border: 1px solid var(--color-accent); border-radius: var(--radius-small); cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; } button[hidden] { display: none; }
+  .media-heading-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-block-end: 1.5rem; }
+  .media-heading-row h2 { margin: 0; }
+  [data-player-notice]:empty { display: none; }
+</style>

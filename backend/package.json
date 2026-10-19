@@ -19,7 +19,12 @@
     "prebuild": "npm run db:generate",
     "test:integration": "npm run build && node --env-file=.env --test test/api.test.mjs",
     "predb:seed": "npm run db:generate",
-    "test:conditions": "node --test test/conditions.test.mjs"
+    "test:conditions": "node --test test/conditions.test.mjs",
+    "test:auth": "node --env-file=.env --test test/auth-return.test.mjs test/auth-google.test.mjs test/auth-http.test.mjs test/auth.test.mjs",
+    "test:favorites": "node --env-file=.env --test test/favorites.test.mjs",
+    "test:streams": "node --test test/streams.test.mjs",
+    "db:catalogue": "node --env-file=.env src/catalogue-command.ts",
+    "test:catalogue": "node --env-file=.env --test test/catalogue.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.4",
@@ -30,6 +35,8 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
+    "argon2": "^0.45.1",
+    "openid-client": "^6.8.8",
     "pg": "^8.23.0"
   },
   "overrides": {

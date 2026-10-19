@@ -62,15 +62,16 @@ test('production SSR contract', { timeout: 45000 }, async () => {
     assert.match(page.html, /Runtime observatory/);
     assert.match(page.html, /Created after the frontend build/);
     assert.match(page.html, /Chile/);
-    assert.match(page.html, /-24, -70/);
+    assert.ok(page.html.includes('24.00° S / 70.00° W'));
     assert.match(page.html, /property="og:title"/);
     assert.equal((page.html.match(/<h1(?:\s|>)/g) ?? []).length, 1);
     for (const feed of core.feeds) {
       assert.ok(page.html.includes('href="' + feed.sourceUrl + '"'), 'Feed accessible in HTML without JS');
       assert.ok(page.html.includes(feed.title));
     }
-    assert.match(page.html, /availability: unknown/);
-    assert.doesNotMatch(page.html, /<iframe|<video|<img|rel="preconnect"|rel="preload"/);
+    assert.equal((page.html.match(/data-stream-status[^>]*>Status unknown\.</g) ?? []).length, core.feeds.length);
+    assert.doesNotMatch(page.html, /<iframe|<video|rel="preconnect"|rel="preload"/);
+    for(const image of page.html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g))assert.match(image[1],/^\//,'Facade images stay first-party');
     mode = 'empty-feeds';
     const empty = await get('/observatories/runtime-new/');
     assert.equal(empty.response.status, 200);

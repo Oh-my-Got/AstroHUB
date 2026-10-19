@@ -13,9 +13,9 @@ const slots = items.length + 2;
 <nav class="navigation-deck" aria-label="Primary navigation" lang={locale}>
   <div class="navigation-query">
     <div class="navigation-layout" style={`--deck-slot-count: ${slots}; --deck-primary-count: ${items.length}`}>
-      <a class="navigation-brand" href="/#home" aria-label="Observatory Live home" aria-current={currentPath === '/' ? 'page' : undefined}>
-        <svg class="brand-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="4" /><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-35 12 12)" /></svg>
-        <span class="brand-label">Observatory Live</span>
+      <a class="navigation-brand" href="/#home" aria-label="AstroHUB home" aria-current={currentPath === '/' ? 'page' : undefined}>
+        <svg class="brand-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 1C10 8 8 10 1 12c7 2 9 4 11 11 2-7 4-9 11-11-7-2-9-4-11-11Z" fill="currentColor" stroke="none" /></svg>
+        <span class="brand-label">Astro <span class="hub-badge">HUB</span></span>
       </a>
       <ul class="navigation-links">
         {items.map(item => <li><a href={item.href} aria-current={currentPath === item.href ? 'page' : undefined}>{item.label}</a></li>)}
@@ -28,12 +28,12 @@ const slots = items.length + 2;
   </div>
 </nav>
 <style>
-  .navigation-deck { grid-area: deck; background: #101a30; border-block: 1px solid #667a9a; padding: .5rem max(1rem, env(safe-area-inset-right, 0px)) calc(.5rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px)); }
-  .navigation-query { container: navigation-deck / inline-size; inline-size: 100%; max-inline-size: 90rem; margin-inline: auto; }
+  .navigation-deck { grid-area: deck; background: var(--color-bg); border-block: 1px solid var(--color-border); padding: .5rem max(1rem, env(safe-area-inset-right, 0px)) calc(.5rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px)); }
+  .navigation-query { container: navigation-deck / inline-size; inline-size: 100%; max-inline-size: 82rem; margin-inline: auto; }
   .navigation-layout { --deck-item-gap: .75rem; --deck-region-gap: 1.5rem; --deck-padding: .75rem; --deck-font: 1rem; display: grid; grid-template-columns: repeat(var(--deck-slot-count), minmax(0, 1fr)); align-items: center; gap: var(--deck-item-gap); font-size: var(--deck-font); line-height: 1.5; }
-  .navigation-layout a { display: flex; align-items: center; justify-content: center; gap: .5rem; min-inline-size: 44px; min-block-size: 44px; padding: .25rem var(--deck-padding); box-sizing: border-box; text-align: center; color: #f1f5ff; text-decoration: none; border-radius: .4rem; overflow-wrap: anywhere; }
-  .navigation-layout a:hover { background: #263753; }
-  .navigation-layout a:focus-visible { outline: 3px solid #ffdb85; outline-offset: 2px; }
+  .navigation-layout a { display: flex; align-items: center; justify-content: center; gap: .5rem; min-inline-size: 44px; min-block-size: 44px; padding: .25rem var(--deck-padding); box-sizing: border-box; text-align: center; color: var(--color-text-primary); text-decoration: none; border-radius: .4rem; overflow-wrap: anywhere; }
+  .navigation-layout a:hover { background: var(--color-surface-hover); }
+  .navigation-layout a:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
   .navigation-layout a[aria-current="page"] { text-decoration: underline; text-underline-offset: .3em; font-weight: 700; }
   .navigation-layout svg { flex: 0 0 24px; }
   .navigation-brand, .navigation-account { min-inline-size: 0; flex-wrap: wrap; }
@@ -77,4 +77,18 @@ const slots = items.length + 2;
     .brand-label, .account-label { display: inline; }
   }
   @media (forced-colors: active) { .navigation-layout a:focus-visible { outline-color: Highlight; } .navigation-deck { border-color: CanvasText; } }
+  .brand-icon { color: var(--color-accent); }
+  .hub-badge { display: inline-block; border: 1px solid var(--color-accent); border-radius: .25rem; padding: .2em .35em; color: var(--color-accent); font-size: .6em; font-weight: 600; letter-spacing: .07em; vertical-align: middle; }
+  .navigation-layout .navigation-brand[aria-current="page"] { text-decoration: none; }
+  .navigation-brand .brand-label { white-space: nowrap; font-weight: 600; }
+  @media (min-aspect-ratio: 1 / 1) {
+    @container navigation-deck (width >= 70rem) {
+      .navigation-layout { min-block-size: 5.4rem; }
+      .navigation-brand .brand-label { font-size: 2.25rem; }
+      .navigation-layout .brand-icon { inline-size: 2.5rem; block-size: 2.5rem; flex-basis: 2.5rem; }
+      .navigation-brand { gap: .8rem; }
+      .navigation-layout a { color: var(--color-text-secondary); }
+      .navigation-layout .navigation-brand { color: var(--color-text-primary); }
+    }
+  }
 </style>

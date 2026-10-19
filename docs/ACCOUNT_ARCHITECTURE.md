@@ -86,7 +86,7 @@ Google — альтернативный способ входа. Различа�
 | `sub` принадлежит другому пользователю | Отклонить; не переносить идентичность и избранное |
 | У текущего пользователя уже другой `sub` | Отклонить; замена/отвязка Google вне scope |
 
-Для явной привязки владение локальным аккаунтом подтверждается действующей недавней аутентификацией, Google-аккаунтом — проверенным OAuth/OIDC flow. Равенство email не является доказательством владения. При разных email явная привязка допустима; локальный email автоматически не менять.
+Для явной привязки владение локальным аккаунтом подтверждается повторным вводом текущего пароля при запуске каждого flow, Google-аккаунтом — проверенным OAuth/OIDC flow. Равенство email не является доказательством владения. При разных email явная привязка допустима; локальный email автоматически не менять.
 
 Обязательные проверки callback:
 
@@ -226,3 +226,10 @@ Enhanced flow:
 10. Персональные ответы не попадают в общий cache; mutations проверяют session/CSRF/ownership, а произвольные redirects отвергаются.
 
 При реализации использовать существующие библиотеки и соглашения проекта. До кода зафиксировать в конфигурации конкретные session TTL, rotation interval и окно recent authentication; эти численные значения не были согласованы в обсуждении. Не считать перечисление acceptance checks свидетельством уже пройденных тестов.
+
+
+### V0.13 explicit confirmation (2026-10-18, ADR-030)
+
+Google-only first-password creation requires a separate explicit Google reauth flow with `prompt=select_account`, matching the stored `googleSub` and the initiating session lineage. Success marks `authenticatedAt` at callback time and rotates the session. Ordinary Google login supplies no new recent-auth permission. Google `auth_time` is not required and account selection is not represented as forced credential re-entry.
+
+Starting every Google link flow requires verification of the current local password, regardless of session recency. The bound callback validates sub ownership and rotates the session after success. The ten-minute permission window, one-use flows, CSRF and conditional password write remain unchanged.

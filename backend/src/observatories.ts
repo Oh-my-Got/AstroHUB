@@ -1,4 +1,5 @@
 import { database } from './database.ts';
+import type { Prisma } from './generated/prisma/client.ts';
 
 // Keep persistence metadata and future private fields outside the public API.
 const publicFields = {
@@ -6,8 +7,9 @@ const publicFields = {
   latitude: true, longitude: true, description: true, officialUrl: true,
 } as const;
 
-export async function listObservatories() {
-  const rows = await database.observatory.findMany({
+export async function listObservatories(client: Prisma.TransactionClient = database) {
+  const rows = await client.observatory.findMany({
+    where: { listed: true },
     select: { ...publicFields, feeds: { where: { enabled: true }, select: { type: true } } },
     orderBy: { slug: 'asc' },
   });

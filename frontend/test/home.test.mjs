@@ -28,7 +28,7 @@ try {
   if(height>576){assert.ok(geometry.docHeight<=height+1);assert.ok(['y','y proximity'].includes(geometry.snap));assert.equal(geometry.overflow,'auto');}else{assert.equal(geometry.overflow,'visible');assert.equal(geometry.snap,'none');}
   assert.ok(!requests.some(url=>/\/api\/|tile|weather|youtube|vimeo/.test(url)),'No runtime data/player requests');
   await page.getByRole('link',{name:'Explore',exact:true}).click();await page.goBack();assert.ok(page.url().endsWith('/#observatories'));
-  const disclosure=page.locator('details');assert.equal(await disclosure.getAttribute('open'),'');if(width>672){await page.locator('summary').click();assert.equal(await disclosure.getAttribute('open'),null);await page.locator('summary').click();}else{assert.ok(await page.locator('.location-list').isVisible());}
+  const disclosure=page.locator('.location-navigation details');assert.equal(await disclosure.getAttribute('open'),'');if(width>672){await page.locator('.location-navigation summary').click();assert.equal(await disclosure.getAttribute('open'),null);await page.locator('.location-navigation summary').click();}else{assert.ok(await page.locator('.location-list').isVisible());}
   await page.goto(base+'/test-fixtures/catalogue/');
   assert.equal(await page.locator('.observatory-card').count(),40);assert.ok(await page.getByText('No sources listed yet.',{exact:true}).count());assert.ok(await page.getByText('No public observatories are listed yet. Please check back later.',{exact:true}).count());
   const images=await page.locator('.card-preview img').evaluateAll(imgs=>imgs.map(i=>({lazy:i.loading,w:i.width,h:i.height})));assert.ok(images.every(i=>i.lazy==='lazy'&&i.w>0&&i.h>0));

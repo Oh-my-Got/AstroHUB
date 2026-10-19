@@ -8,7 +8,8 @@ function files(directory) {
     entry.isDirectory() ? files(join(directory, entry.name)) : [join(directory, entry.name)]);
 }
 const pages = files(root).filter(path => path.endsWith('index.html'));
-assert.ok(pages.length >= 2, 'Home and account must be built');
+assert.ok(pages.length >= 1, 'Home must be built');
+assert.ok(!pages.some(path => /[\\/]account[\\/]/.test(path)), 'Private account must never be prerendered');
 const titles = new Set();
 const routes = [];
 for (const path of pages) {

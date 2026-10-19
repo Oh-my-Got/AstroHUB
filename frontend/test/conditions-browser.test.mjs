@@ -10,10 +10,10 @@ const stale={...fresh,data:{...weather,observedAt:new Date(now-1860000).toISOStr
 const wait=async predicate=>{for(let i=0;i<100;i++){if(await predicate())return;await new Promise(r=>setTimeout(r,25));}throw new Error('Timed out');};
 try{
  const context=await browser.newContext({viewport:{width:1280,height:800}});const page=await context.newPage();let requests=0,release;
- await page.route('**/api/conditions/cache/',async route=>{
+ await page.route('**/api/catalogue/cache/',async route=>{
   requests++;await new Promise(r=>{release=r;});
   const ids=await page.locator('.observatory-card').evaluateAll(cards=>cards.map(c=>c.dataset.observatoryId));
-  await route.fulfill({json:{[ids[0]]:fresh,[ids[1]]:{state:'success',data:{cloudCoverPercent:'bad'}},999999:fresh}});
+  await route.fulfill({json:{streams:[],conditions:{[ids[0]]:fresh,[ids[1]]:{state:'success',data:{cloudCoverPercent:'bad'}},999999:fresh}}});
  });
  await page.goto(base+'/');await page.waitForTimeout(300);assert.equal(requests,0,'Hero-only visit avoids cache fetch');
  await page.getByRole('link',{name:'Observatories',exact:true}).click();await wait(()=>requests===1);
@@ -22,11 +22,11 @@ try{
  release();await wait(async()=>await page.locator('.observatory-card').first().locator('[data-condition-field=cloudCoverPercent]').textContent()==='77 %');
  assert.ok(await page.evaluate(()=>window.card===document.querySelector('.observatory-card')&&window.favorite===window.card.querySelector('.favorite-placeholder')&&window.favorite.dataset.personal==='saved'&&document.activeElement===window.focusLink));
  assert.equal(await page.locator('.observatory-card').count(),initialCount);assert.equal(await page.locator('.observatory-card').first().locator('[data-condition-field=humidityPercent]').textContent(),'Unknown');
- await page.getByRole('link',{name:'Observatory Live home',exact:true}).click();await page.getByRole('link',{name:'Observatories',exact:true}).click();await page.waitForTimeout(200);assert.equal(requests,1,'Repeated intersection does not refetch');
+ await page.getByRole('link',{name:'AstroHUB home',exact:true}).click();await page.getByRole('link',{name:'Observatories',exact:true}).click();await page.waitForTimeout(200);assert.equal(requests,1,'Repeated intersection does not refetch');
  mkdirSync('test-results',{recursive:true});await page.locator('.observatory-card').first().locator('.conditions-summary').scrollIntoViewIfNeeded();await page.screenshot({path:'test-results/conditions-gallery.png'});
  await context.close();
  const failureContext=await browser.newContext();const failed=await failureContext.newPage();let retries=0;
- await failed.route('**/api/conditions/cache/',async route=>{retries++;if(retries===1)await route.fulfill({status:503,json:{error:'unavailable'}});else{const id=await failed.locator('.observatory-card').first().getAttribute('data-observatory-id');await route.fulfill({json:{[id]:stale}});}});
+ await failed.route('**/api/catalogue/cache/',async route=>{retries++;if(retries===1)await route.fulfill({status:503,json:{error:'unavailable'}});else{const id=await failed.locator('.observatory-card').first().getAttribute('data-observatory-id');await route.fulfill({json:{streams:[],conditions:{[id]:stale}}});}});
  await failed.goto(base+'/#observatories');await failed.locator('[data-gallery-retry]').waitFor({state:'visible'});assert.ok(await failed.locator('.observatory-card').count());await failed.locator('[data-gallery-retry]').click();await wait(async()=>await failed.locator('.observatory-card').first().locator('.conditions-summary').getAttribute('data-conditions-state')==='stale');assert.equal(retries,2);await failureContext.close();
  const detail=await browser.newContext({viewport:{width:375,height:812}});const dp=await detail.newPage();let detailMode='success',detailCalls=0;
  await dp.route('**/api/observatories/paranal/conditions/',async route=>{detailCalls++;if(detailMode==='failure')await route.fulfill({status:503,json:{error:'Unavailable'}});else if(detailMode==='malformed')await route.fulfill({json:{state:'success',data:{cloudCoverPercent:0}}});else if(detailMode==='unavailable')await route.fulfill({json:{state:'unavailable',data:null,fetchedAt:null,expiresAt:null}});else await route.fulfill({json:detailMode==='stale'?stale:fresh});});

@@ -1,3 +1,5 @@
+import {detailStreams,readStreamCache,startStreamRefresh} from './streams.ts';
+import { handleAuth } from './auth-http.ts';
 import { createServer } from 'node:http';
 import type { ServerResponse } from 'node:http';
 import { database } from './database.ts';
@@ -35,11 +37,13 @@ const server = createServer(async (request, response) => {
     json(response, 400, { error: 'Invalid request' });
     return;
   }
+  if (await handleAuth(request, response, pathname)) return;
+  const streams = /^\/api\/observatories\/([a-z0-9]+(?:-[a-z0-9]+)*)\/streams$/.exec(pathname);
   const conditions = /^\/api\/observatories\/([^/]+)\/conditions$/.exec(pathname);
   const detail = /^\/api\/observatories\/([^/]+)$/.exec(pathname);
   const databaseHealth = pathname === '/health/database' && process.env.NODE_ENV !== 'production';
   const knownRoute = pathname === '/health' || databaseHealth ||
-    pathname === '/api/observatories' || pathname === '/api/conditions/cache' || conditions || detail;
+    pathname === '/api/catalogue/cache' || pathname === '/api/streams/cache' || streams || pathname === '/api/observatories' || pathname === '/api/conditions/cache' || conditions || detail;
   if (!knownRoute) {
     json(response, 404, { error: 'Not found' });
     return;
@@ -56,6 +60,14 @@ const server = createServer(async (request, response) => {
     } else if (databaseHealth) {
       await database.$queryRaw`SELECT 1`;
       json(response, 200, { status: 'ok', database: 'ok' });
+    } else if (pathname === '/api/catalogue/cache') {
+      const [conditions,streams]=await Promise.allSettled([readConditionsCache(),readStreamCache()]);
+      json(response,200,{conditions:conditions.status==='fulfilled'?conditions.value:null,streams:streams.status==='fulfilled'?streams.value:null});
+    } else if (pathname === '/api/streams/cache') {
+      json(response,200,await readStreamCache());
+    } else if(streams) {
+      const result=await detailStreams(streams[1]);
+      json(response,result?200:404,result??{error:'Observatory not found'});
     } else if (pathname === '/api/conditions/cache') {
       json(response, 200, await readConditionsCache());
     } else if (conditions) {
@@ -86,8 +98,10 @@ const server = createServer(async (request, response) => {
   }
 });
 
+let stopStreams: (()=>Promise<void>)|undefined;
 let stopRefresh: (() => Promise<void>) | undefined;
 server.listen(port, host, () => {
+  if(process.env.NODE_ENV!=='test'&&process.env.STREAM_REFRESH!=='disabled')stopStreams=startStreamRefresh();
   // Test instances stay deterministic and never call live providers.
   if (process.env.NODE_ENV !== 'test' && process.env.CONDITIONS_REFRESH !== 'disabled') {
     stopRefresh = startConditionsRefresh(createRefreshCycle(
@@ -100,7 +114,7 @@ server.listen(port, host, () => {
 
 function shutdown() {
   const closed = new Promise<void>(resolve => server.close(() => resolve()));
-  void Promise.allSettled([stopRefresh?.(), closed]).then(() => database.$disconnect());
+  void Promise.allSettled([stopRefresh?.(), stopStreams?.(), closed]).then(() => database.$disconnect());
 }
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);

@@ -1,21 +1,41 @@
 ---
+import { formatDateTime } from '../lib/date-time';
 import { conditionsText, type Conditions } from '../lib/conditions';
 interface Props { conditions?: Conditions | null; snapshot?: boolean; }
 const { conditions = null, snapshot = false } = Astro.props;
 const data = conditions?.data;
 const fields = [ ['temperatureC', 'Temperature', '°C'], ['humidityPercent', 'Humidity', '%'], ['cloudCoverPercent', 'Cloud cover', '%'], ['windSpeedKmh', 'Wind speed', 'km/h'] ] as const;
 ---
-<div class="conditions-summary" data-conditions-state={conditions?.state ?? 'unknown'}>
-  <p data-condition-status>{conditionsText(conditions, snapshot)}</p>
-  <dl hidden={!data}>{fields.map(([key,label,unit]) => <div><dt>{label}</dt><dd data-condition-field={key}>{data?.[key] == null ? 'Unknown' : `${data[key]} ${unit}`}</dd></div>)}</dl>
-  <p class="conditions-times" hidden={!data}>Modelled for <time data-condition-time="observedAt" datetime={data?.observedAt}>{data?.observedAt}</time><br />Retrieved <time data-condition-time="fetchedAt" datetime={conditions?.fetchedAt ?? undefined}>{conditions?.fetchedAt}</time><br />Fresh until <time data-condition-time="expiresAt" datetime={conditions?.expiresAt ?? undefined}>{conditions?.expiresAt}</time></p>
-  <p data-condition-source hidden={!data}>Weather model data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
+<div class:list={["conditions-summary", {snapshot}]} data-conditions-state={conditions?.state ?? 'unknown'}>
+  {!snapshot && <p data-condition-status>{conditionsText(conditions, snapshot)}</p>}
+
+
+  <details class:list={{'snapshot-details': snapshot}} open={!snapshot}>
+    <summary>{snapshot ? 'Weather details & freshness' : 'Observing conditions'}</summary>
+    {snapshot && <p data-condition-status>{conditionsText(conditions, snapshot)}</p>}
+  <dl hidden={!data}>{fields.filter(([key]) => !snapshot || key !== 'cloudCoverPercent').map(([key,label,unit]) => <div><dt>{label}</dt><dd data-condition-field={key}>{data?.[key] == null ? 'Unknown' : `${data[key]} ${unit}`}</dd></div>)}</dl>
+  <p class="conditions-times" hidden={!data}>Modelled for <time data-condition-time="observedAt" datetime={data?.observedAt}>{formatDateTime(data?.observedAt)}</time><br />Retrieved <time data-condition-time="fetchedAt" datetime={conditions?.fetchedAt ?? undefined}>{formatDateTime(conditions?.fetchedAt)}</time><br />Fresh until <time data-condition-time="expiresAt" datetime={conditions?.expiresAt ?? undefined}>{formatDateTime(conditions?.expiresAt)}</time></p>
+  </details>
 </div>
 <style>
   .conditions-summary { min-inline-size: 0; overflow-wrap: anywhere; }
   dl { margin-block: 1rem; }
   dl div { margin-block: .5rem; }
-  dt { color: #bdcee4; font-size: .9rem; }
+  dt { color: var(--color-text-secondary); font-size: .9rem; }
   dd { margin: 0; }
-  .conditions-times { font-size: .85rem; color: #bdcee4; }
+  .conditions-times { font-size: .85rem; color: var(--color-text-secondary); }
+  details:not(.snapshot-details) > summary { display: none; }
+  summary { cursor: pointer; color: var(--color-accent); font-size: .8rem; padding-block: .5rem; }
+  .snapshot { font-size: var(--text-small); padding-block-start: var(--space-2); }
+  .snapshot-details { grid-column: 1 / -1; }
+  .snapshot > dl > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .snapshot > dl { margin-block: .5rem; }
+  .snapshot [data-condition-status] { color: var(--color-text-secondary); font-size: .8rem; }
+  .conditions-summary:not(.snapshot)[data-conditions-state="success"] > [data-condition-status] { display: none; }
+  @media (min-width: 48rem) {
+    .conditions-summary:not(.snapshot) details > dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .conditions-summary:not(.snapshot) details > dl[hidden] { display: none; }
+    .conditions-summary:not(.snapshot) details > dl > div { min-inline-size: 0; margin: 0; padding: 0; }
+  }
+  .conditions-times { margin-block-end: 0; }
 </style>

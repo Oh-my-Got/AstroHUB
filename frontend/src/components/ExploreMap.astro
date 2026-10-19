@@ -5,18 +5,33 @@ const {datasetId='observatory-catalogue'}=Astro.props;
 ---
 <ObservatoryMap datasetId={datasetId} client:visible={{rootMargin:'100px'}} />
 <style is:global>
-  .observatory-map { min-inline-size: 0; margin-block: 1.5rem; border: 1px solid #91b8e244; border-radius: 1rem; background: #101d31e8; padding: 1rem; }
-  .map-surface { block-size: clamp(18rem, 55svh, 32rem); inline-size: 100%; background: #263c50; border-radius: .5rem; position: relative; z-index: 0; }
-  .map-controls { display: flex; gap: .5rem; flex-wrap: wrap; margin-block: 1rem; }
+  .map-composition { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, .37fr); gap: 1.5rem; align-items: center; margin-block-end: 2rem; }
+  .observatory-map { min-inline-size: 0; position: relative; }
+  .map-surface { block-size: clamp(22rem, 49svh, 32rem); inline-size: 100%; background: var(--color-surface) !important; border-radius: .25rem; position: relative; z-index: 0; }
+  .map-surface .leaflet-tile-pane { filter: grayscale(1) invert(1) sepia(1) saturate(.55) hue-rotate(155deg) brightness(.75); opacity: .8; }
+  .map-controls { position: absolute; inset-block-start: 1rem; inset-inline-start: 1rem; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; max-inline-size: calc(100% - 2rem); }
   .map-controls[hidden], .map-instructions[hidden] { display: none; }
-  .map-controls button, .leaflet-popup button { font: inherit; color: #f1f5ff; background: #294567; border: 1px solid #aad4ff; border-radius: .5rem; min-inline-size: 44px; min-block-size: 44px; padding: .5rem .75rem; cursor: pointer; }
-  .map-instructions { color: #bdcee4; font-size: .9rem; }
-  .map-surface .observatory-marker { display: grid; place-items: center; border: 2px solid #ffe1a0; border-radius: 50%; background: #13253b; color: #ffe1a0; font: bold 1rem system-ui; }
-  .map-surface:focus-visible, .observatory-marker:focus-visible, .map-controls button:focus-visible, .leaflet-popup button:focus-visible { outline: 3px solid #ffdb85; outline-offset: 2px; }
+  .map-controls button, .leaflet-popup button { font: inherit; color: var(--color-text-primary); background: var(--color-bg); border: var(--border-thin); border-radius: .25rem; min-inline-size: 44px; min-block-size: 44px; padding: .5rem .75rem; cursor: pointer; }
+  .map-status { position: absolute; z-index: 3; inset-inline: 1rem; inset-block-end: 2rem; padding: .75rem; background: var(--color-bg); border-radius: .25rem; color: var(--color-text-secondary); font-size: .8rem; margin: 0; }
+  .map-instructions { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .map-surface .observatory-marker { display: grid; place-items: center; border: 1px solid var(--color-accent); border-radius: 50%; background: var(--color-bg); color: var(--color-accent); font: bold 1rem system-ui; }
+  .map-surface:focus-visible, .observatory-marker:focus-visible, .map-controls button:focus-visible, .leaflet-popup button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
   .leaflet-popup-content { font: 1rem/1.5 system-ui; overflow-wrap: anywhere; max-inline-size: min(20rem, 65vw); }
-  .leaflet-popup-content a { color: #174873; }
+  .leaflet-popup-content a { color: var(--color-map-link); }
   .leaflet-popup-content li + li { margin-block-start: .75rem; }
   .leaflet-popup-content ul { padding-inline-start: 1rem; }
-  .leaflet-container .leaflet-control-attribution { color: #162438; font: .75rem/1.5 system-ui; }
-  .leaflet-control-attribution a { color: #174873; }
+  .leaflet-container .leaflet-control-attribution { color: var(--color-map-text); font: .75rem/1.5 system-ui; }
+  .leaflet-control-attribution a { color: var(--color-map-link); }
+  .map-selection { min-inline-size: 0; padding: 1.25rem 1.5rem; border-inline: var(--border-thin); background: linear-gradient(135deg, color-mix(in srgb, var(--color-bg) 50%, transparent), color-mix(in srgb, var(--color-bg) 50%, transparent)); }
+  .map-selection .eyebrow { font-size: 1rem; }
+  .map-selection h3 { font-size: clamp(2rem, 3vw, 3rem); line-height: 1.2; margin-block: .5rem .25rem; }
+  .map-selection > p:not(.eyebrow) { color: var(--color-text-secondary); font-size: 1.15rem; margin-block: .5rem; }
+  .map-coordinates { letter-spacing: .05em; }
+  .map-selection > a { display: inline-block; margin-block: 0; font-size: 1.15rem; text-decoration: none; }
+  .map-selection > a:hover { text-decoration: underline; }
+  .map-picker { display: block; font-size: .8rem; color: var(--color-text-secondary); margin-block-start: 1rem; }
+  .map-picker select { display: block; inline-size: 100%; background: var(--color-bg); color: var(--color-text-primary); border: var(--border-thin); border-radius: .25rem; padding: .5rem; margin-block-start: .25rem; }
+  @media (max-width: 48rem) { .map-composition { grid-template-columns: minmax(0, 1fr); gap: 2rem; } .map-selection { border-inline-start: 0; border-block-start: var(--border-thin); padding: 1rem; } .map-surface { block-size: 24rem; } }
+  .map-status[hidden] { display: none; }
+  [data-map-state="error"] .map-status, [data-map-state="empty"] .map-status { inset-block-start: 50%; inset-block-end: auto; transform: translateY(-50%); text-align: center; }
 </style>

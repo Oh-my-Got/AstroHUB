@@ -1,0 +1,28 @@
+import {formatDateTime} from './date-time';
+export interface StreamState {feedId:number;observatoryId?:number;state:'success'|'stale'|'unknown'|'unavailable';data:{status:'live'|'offline'|'scheduled'|'unknown';embeddable:boolean|null}|null;checkedAt:string|null;expiresAt:string|null;}
+export function normalizeStreams(value:unknown):StreamState[] {
+ if(!Array.isArray(value))throw new Error('Invalid stream batch');
+ const result:StreamState[]=[];
+ for(const item of value){
+  if(!item||!Number.isSafeInteger(item.feedId)||item.feedId<1||!['success','stale','unknown','unavailable'].includes(item.state))throw new Error('Invalid stream state');
+  if(item.observatoryId!==undefined&&(!Number.isSafeInteger(item.observatoryId)||item.observatoryId<1))throw new Error('Invalid observatory');
+  let data=null,checkedAt=null,expiresAt=null,state=item.state;
+  if(item.data){
+   if(!['live','offline','scheduled','unknown'].includes(item.data.status)||(item.data.embeddable!==null&&typeof item.data.embeddable!=='boolean'))throw new Error('Invalid stream data');
+   const checked=Date.parse(item.checkedAt),expires=Date.parse(item.expiresAt);
+   if(!Number.isFinite(checked)||!Number.isFinite(expires)||checked>Date.now()+5000||expires!==checked+15*60_000)throw new Error('Invalid stream timestamp');
+   if(Date.now()-checked<24*60*60_000){data={status:item.data.status,embeddable:item.data.embeddable};checkedAt=new Date(checked).toISOString();expiresAt=new Date(expires).toISOString();state=expires<=Date.now()?'stale':state;}
+   else state='unknown';
+  } else if(state==='success'||state==='stale')throw new Error('Missing stream data');
+  result.push({feedId:item.feedId,...(item.observatoryId!==undefined?{observatoryId:item.observatoryId}:{}),state,data,checkedAt,expiresAt});
+ }
+ if(new Set(result.map(x=>x.feedId)).size!==result.length)throw new Error('Duplicate feed');
+ return result;
+}
+export function streamText(row:StreamState) {
+ if(row.checkedAt&&Date.now()-Date.parse(row.checkedAt)>=24*60*60_000)return 'Status unknown.';
+ if(!row.data)return row.state==='unavailable'?'Status unavailable.':'Status unknown.';
+ const label={live:'Live',offline:'Not live',scheduled:'Scheduled',unknown:'Unknown'}[row.data.status];
+ const stale=row.state==='stale'||Date.parse(row.expiresAt!)<=Date.now();
+ return `${stale?'Stale YouTube status':'YouTube status'}: ${label}. Checked ${formatDateTime(row.checkedAt)}.${row.data.embeddable===false?' Embedding is restricted; use the source link.':''}`;
+}

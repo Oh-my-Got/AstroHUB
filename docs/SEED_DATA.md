@@ -26,3 +26,7 @@ contains images or video. Current availability is unknown; a known link is not e
 of online status. Image/video types are covered by controlled fixtures in V0.4 tests.
 The feed seed inserts missing (observatory_id, source_url) pairs and preserves edits,
 including disabled sources. It neither deletes sources nor overwrites existing fields.
+
+## V0.12 approved catalogue
+
+The [12-site catalogue and provenance](V0_12_CATALOGUE.md) supersedes the historical development seed above. `db:seed` applies the approved full catalogue; `db:catalogue` previews without writes and `db:catalogue -- --apply` applies it. Both apply paths preserve IDs, editorial changes and disabled sources, retire only Paranal from listing, and conditionally correct the historical La Silla coordinates. Apply migrations before import and rebuild/restart the frontend afterward.

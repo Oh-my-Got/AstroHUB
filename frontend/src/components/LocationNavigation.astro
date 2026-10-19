@@ -2,24 +2,33 @@
 import type {CatalogueObservatory} from '../lib/catalogue';
 interface Props {observatories: CatalogueObservatory[];}
 const {observatories}=Astro.props;
+const countries = new Map<string, CatalogueObservatory[]>();
+for (const observatory of observatories) {
+  const group = countries.get(observatory.country) ?? [];
+  group.push(observatory);
+  countries.set(observatory.country, group);
+}
+const groups = [...countries].sort(([a],[b]) => a.localeCompare(b, 'en'));
 ---
 <div class="location-navigation">
-  <h3 class="narrow-list-title">Observatory locations ({observatories.length})</h3>
-  <details open><summary>Observatory locations ({observatories.length})</summary>{observatories.length ? <ul class="location-list">{observatories.map(observatory => <li><a href={`/observatories/${observatory.slug}/`}>{observatory.name}</a><span>{observatory.location}</span></li>)}</ul> : <p>No public observatories are listed yet.</p>}</details>
+  <details>
+    <summary>Observatory locations ({groups.length})</summary>
+    {groups.length ? <div class="country-groups">{groups.map(([country, sites]) => <section class="country-group" aria-label={country}>
+      <h3>{country}</h3>
+      <ul>{sites.map(observatory => <li><a href={`/observatories/${observatory.slug}/`}>{observatory.name}</a></li>)}</ul>
+    </section>)}</div> : <p>No public observatories are listed yet.</p>}
+  </details>
 </div>
 <style>
-  .location-navigation { border: 1px solid #91b8e244; border-radius: 1rem; padding: 1.5rem; background: #101d31e8; }
+  .location-navigation { border-block-start: var(--border-thin); padding-block: 1.5rem; }
   summary { cursor: pointer; font-weight: bold; padding-block: .5rem; }
-  summary:focus-visible { outline: 3px solid #ffdb85; }
-  .location-list { padding-inline-start: 1.5rem; }
-  .location-list span { display: block; color: #c0cfdf; }
-  /* A closed wide disclosure must become a visible alternative on a narrow layout. */
-  .narrow-list-title { display: none; }
-  @media (max-width: 42rem) {
-    .narrow-list-title { display: block; }
-    details::details-content { content-visibility: visible; display: block; }
-    details:not([open]) > :not(summary) { display: block; }
-    summary { display: none; }
-    summary::-webkit-details-marker { display: none; }
-  }
+  summary:focus-visible { outline: 3px solid var(--color-focus); }
+  .country-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; margin-block-start: 1rem; align-items: stretch; }
+  .country-group { min-inline-size: 0; padding: 1.25rem; border: var(--border-thin); border-radius: var(--radius-panel); background: var(--color-surface); }
+  h3 { margin: 0 0 .75rem; color: var(--color-text-secondary); font-size: 1rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li + li { margin-block-start: .75rem; }
+  a { text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  @media (min-width: 48rem) { .country-groups { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); align-items: stretch; } .country-group ul { display: grid; gap: .65rem; } .country-group li + li { margin: 0; } .country-group li a { display: block; } }
 </style>

@@ -1,0 +1,71 @@
+/* AstroHUB · D1 design foundation. Keep visual roles shared across pages. */
+:root {
+  color-scheme: dark;
+  --color-backdrop: #081d2f99;
+  --color-overlay-strong: #081d2f77;
+  --color-overlay-soft: #081d2f11;
+  --color-bg: #081d2f;
+  --color-surface: #0d263e;
+  --color-surface-alt: #19364e;
+  --color-surface-hover: #24445d;
+  --color-text-primary: #fdf5e4;
+  --color-text-secondary: #bdcbd9;
+  --color-accent: #edd39b;
+  --color-focus: #f3d39a;
+  --color-border: #40566d;
+  --color-control-border: #8498ad;
+  --color-live: #a8d5bc;
+  --color-stale: #edd39b;
+  --color-error: #ffb8ad;
+  --color-on-accent: #0e1c31;
+  --color-map-land: #213e54;
+  --color-map-land-border: #526d82;
+  --color-map-link: #174873;
+  --color-map-text: #162438;
+  --font-display: Georgia, 'Times New Roman', serif;
+  --font-body: system-ui, sans-serif;
+  --text-small: .875rem;
+  --text-body: 1rem;
+  --leading-body: 1.6;
+  --leading-display: 1.15;
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --radius-small: .3rem;
+  --radius-panel: .5rem;
+  --border-thin: 1px solid var(--color-border);
+  font-family: var(--font-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+  background: var(--color-bg);
+}
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: var(--leading-display);
+  text-wrap: balance;
+}
+h1 { font-size: clamp(2.25rem, 5vw, 4.75rem); }
+h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); }
+h3 { font-size: clamp(1.3rem, 2vw, 1.75rem); }
+.eyebrow {
+  color: var(--color-accent);
+  font-size: var(--text-small);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+button, input, select, textarea { font: inherit; max-inline-size: 100%; min-inline-size: 0; }
+button { color: var(--color-text-primary); background: var(--color-surface-alt); border: 1px solid var(--color-control-border); border-radius: var(--radius-small); }
+button:enabled:hover { background: var(--color-surface-hover); }
+button:disabled { cursor: not-allowed; opacity: .7; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+[aria-invalid="true"] { border-color: var(--color-error); }
+.state-live { color: var(--color-live); }
+.state-stale { color: var(--color-stale); }
+.state-error { color: var(--color-error); }
+.state-unknown { color: var(--color-text-secondary); }
+@media (forced-colors: active) { :focus-visible { outline-color: Highlight; } }

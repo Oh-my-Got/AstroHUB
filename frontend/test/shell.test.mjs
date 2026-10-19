@@ -119,16 +119,16 @@ try {
   await page.goto(base+'/test-fixtures/shell/?account=guest');
   const names=[];
   for(let i=0;i<7;i++) { await page.keyboard.press('Tab'); names.push(await page.locator(':focus').evaluate(e=>e.getAttribute('aria-label')||e.textContent.trim()||e.id)); }
-  assert.deepEqual(names.slice(0,6),['Skip to content','Observatory Live home','Explore','Observatories','Favorites','Log in']);
+  assert.deepEqual(names.slice(0,6),['Skip to content','AstroHUB home','Explore','Observatories','Favorites','Log in']);
   // Accessible names remain present when labels disappear.
   await page.setViewportSize({width:320,height:800}); await page.goto(base+'/test-fixtures/shell/?account=authenticated');
-  assert.equal(await page.getByRole('link',{name:'Observatory Live home',exact:true}).count(),1);
+  assert.equal(await page.getByRole('link',{name:'AstroHUB home',exact:true}).count(),1);
   assert.equal(await page.getByRole('link',{name:'Profile',exact:true}).count(),1);
   // Direct fragments and native history, both within and across documents, with JS disabled.
   await page.goto(base+'/#observatories'); assert.equal(await page.locator('#observatories').count(),1);
   await page.getByRole('link',{name:'Explore',exact:true}).click(); assert.ok(page.url().endsWith('/#explore'));
   await page.goBack(); assert.ok(page.url().endsWith('/#observatories'));
-  await page.getByRole('link',{name:'Favorites',exact:true}).click(); assert.ok(page.url().endsWith('/account/#favorites') || page.url().endsWith('/account#favorites'));
+  await page.getByRole('link',{name:'Favorites',exact:true}).click(); assert.ok(page.url().endsWith('/account/?returnTo=%2Faccount%23favorites#favorites'));
   await page.waitForLoadState('domcontentloaded');
   await page.locator('#favorites').waitFor({state:'attached'});
   assert.equal(await page.locator('#favorites').count(),1);

@@ -1,40 +1,76 @@
 ---
+import { Image } from 'astro:assets';
+import placeholder from '../assets/observatory-placeholder.webp';
+import FavoriteControl from './FavoriteControl.astro';
 import ConditionsSummary from './ConditionsSummary.astro';
 import type { CatalogueObservatory } from '../lib/catalogue';
-interface Props { observatory: CatalogueObservatory; }
-const { observatory } = Astro.props;
-const { name, slug, location, preview, knownFeedTypes } = observatory;
-const feedLabels = { video: 'Video', image: 'Image', external: 'External links' };
+interface Props { observatory: CatalogueObservatory; favoriteCsrf?:string; favoriteSaved?:boolean; }
+const { observatory, favoriteCsrf, favoriteSaved } = Astro.props;
+const { name, slug, location, preview } = observatory;
+const countryFlags: Record<string,string> = {"United States": "us", "France": "fr", "Spain": "es", "India": "in", "Japan": "jp", "Chile": "cl", "Australia": "au", "South Africa": "za", "Finland": "fi", "Canada": "ca"};
+const flag = countryFlags[observatory.country];
 ---
 <article class="observatory-card" data-observatory-id={observatory.id} aria-label={name}>
   <div class="card-preview">
-    <span class="preview-placeholder" aria-hidden={preview ? true : undefined}>{preview ? '◇' : 'Preview unavailable'}</span>
-    {preview && <img src={preview.src} alt={preview.alt} width={preview.width} height={preview.height} loading="lazy" decoding="async" />}
-    <span class="favorite-placeholder" role="img" aria-label={`Favorite status for ${name} is unknown; account access is being prepared`}><span aria-hidden="true">♡ ?</span><span class="favorite-label">Not checked</span></span>
+    <Image class="preview-fallback" src={placeholder} alt="" widths={[360, 640]} sizes="(max-width: 42rem) 100vw, 33vw" loading="lazy" /><span class="preview-placeholder" aria-hidden={preview ? true : undefined}>{preview ? '' : 'Preview unavailable'}</span>
+    {preview && <img class="preview-photo" data-preview-photo src={preview.src} alt={preview.alt} width={preview.width} height={preview.height} loading="lazy" decoding="async" />}
+    <div class="favorite-placeholder"><FavoriteControl compact id={observatory.id} name={name} csrf={favoriteCsrf} saved={favoriteSaved} returnTo={favoriteCsrf?'/account#favorites':'/#observatories'} /></div>
   </div>
   <div class="card-content">
+    <div class="card-heading-row">
+    <p class="card-eyebrow">{observatory.country}{flag && <img class="country-flag" src={`/images/flags/${flag}.svg`} alt="" width="24" height="16" loading="lazy" />}</p>
+  <span class="cloud-cover" data-cloud-cover hidden={observatory.enrichment?.data?.cloudCoverPercent == null} tabindex="0" title="Cloud cover" aria-label="Cloud cover">
+    <span data-condition-field="cloudCoverPercent">{observatory.enrichment?.data?.cloudCoverPercent == null ? 'Unknown' : `${observatory.enrichment.data.cloudCoverPercent} %`}</span>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.5 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5-1A5 5 0 1 1 18 18Z" /></svg>
+  </span>
+    </div>
     <h3><a href={`/observatories/${slug}/`}>{name}</a></h3>
-    <p class="location">{location}</p>
-    <p>{knownFeedTypes.length ? `Known sources: ${knownFeedTypes.map(type => feedLabels[type]).join(', ')}.` : 'No sources listed yet.'}</p>
-    <dl><div><dt>Live availability</dt><dd>Unknown</dd></div></dl>
+    {location && location !== observatory.country && <p class="location">{location}</p>}
+    <section class="live-availability" aria-label="Live availability">
+      <div class="stream-statuses" data-stream-summary><span class="stream-badge">Unknown</span></div>
+    </section>
     <ConditionsSummary conditions={observatory.enrichment} snapshot />
-    <p class="card-note">Source types do not indicate current availability.</p>
   </div>
 </article>
 <style>
-  .observatory-card { min-inline-size: 0; border: 1px solid #91b8e244; border-radius: 1rem; background: #101d31e8; overflow-wrap: anywhere; }
-  .card-preview { display: grid; position: relative; aspect-ratio: 16 / 9; border-radius: 1rem 1rem 0 0; overflow: hidden; background: radial-gradient(ellipse at 50% 100%, #29415c, #0b1527); }
+  .observatory-card { min-inline-size: 0; border: var(--border-thin); border-radius: var(--radius-panel); background: var(--color-surface); overflow-wrap: anywhere; }
+  .card-preview { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); position: relative; aspect-ratio: 3 / 2; border-radius: var(--radius-panel) var(--radius-panel) 0 0; overflow: hidden; background: radial-gradient(ellipse at 50% 100%, var(--color-surface-alt), var(--color-bg)); }
   .preview-placeholder, img { grid-area: 1 / 1; }
-  .preview-placeholder { align-self: center; justify-self: center; padding: 1rem; color: #c0cfdf; text-align: center; }
-  img { inline-size: 100%; block-size: 100%; object-fit: cover; }
-  .favorite-placeholder { position: absolute; inset-block-start: .5rem; inset-inline-end: .5rem; padding: .25rem .6rem; border-radius: .5rem; background: #0b1527e8; text-align: center; font-size: .85rem; }
+  .preview-fallback { z-index: 0; object-position: center bottom; }
+  .preview-photo { z-index: 1; }
+  .preview-placeholder { z-index: 2; align-self: end; justify-self: start; background: var(--color-backdrop); font-size: .75rem;  padding: .35rem .75rem; color: var(--color-text-secondary); text-align: center; }
+  img { inline-size: 100%; block-size: 100%; min-block-size: 0; min-inline-size: 0; object-fit: cover; }
+  .favorite-placeholder { position: absolute; inset-block-start: 1.25rem; inset-inline-end: 1.25rem; padding: 0; z-index: 3; text-align: center; font-size: .85rem; }
   .favorite-label { display: block; }
-  .card-content { padding: 1.25rem; }
-  h3 { margin-block: 0 .5rem; font-size: 1.3rem; }
-  .location { color: #ffdf9c; }
-  dl { margin-block: 1rem; }
-  dl div { margin-block: .5rem; }
-  dt { color: #bdcee4; font-size: .9rem; }
-  dd { margin: 0; }
-  .card-note { color: #bdcee4; font-size: .85rem; }
+  .card-content { padding: clamp(1.25rem, 1.8vw, 2rem); }
+  .card-heading-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: center; margin-block-end: 1.25rem; }
+  .cloud-cover { position: static; display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; font-size: .85rem; color: var(--color-text-secondary); cursor: help; }
+  .cloud-cover[hidden] { display: none; }
+  .country-flag { display: inline-block; inline-size: 1.4rem; block-size: auto; margin-inline-start: .5rem; vertical-align: -.05em; border-radius: 2px; }
+  .card-eyebrow { color: var(--color-accent); text-transform: uppercase; letter-spacing: .1em; font-size: 1.05rem; margin: 0; }
+  h3 a { color: var(--color-text-primary); text-decoration: none; }
+  h3 a:hover { text-decoration: underline; }
+  h3 { margin-block: 0 .5rem; font-size: clamp(1.75rem, 2.9vw, 2.6rem); line-height: 1.2; }
+  .location { color: var(--color-text-secondary); margin-block: .5rem 1rem; font-size: 1.15rem; }
+  .live-availability { position: relative; margin-block: 1.25rem .5rem; }
+  .availability-label { margin: 0 0 .65rem; color: var(--color-text-secondary); font-size: .85rem; }
+  .stream-statuses { display: flex; flex-wrap: wrap; align-items: start; gap: .5rem; }
+  .stream-statuses :global(.stream-badge) { display: inline-block; border: var(--border-thin); border-radius: 2rem; padding: .25rem .7rem; color: var(--color-text-secondary); font-size: .85rem; }
+  .stream-statuses :global(.source-status-row) { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; font-size: .85rem; color: var(--color-text-secondary); }
+  .stream-statuses :global(.stream-check-icon) { display: inline-grid; place-items: center; inline-size: 1.6rem; min-block-size: 1.6rem; color: var(--color-accent); }
+  .stream-statuses :global(summary) { cursor: pointer; list-style: none; }
+  .stream-statuses :global(summary::-webkit-details-marker) { display: none; }
+  .stream-statuses :global(summary:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+  .stream-statuses :global([data-status="live"]) { color: var(--color-accent); border-color: currentColor; }
+
+
+  .stream-statuses :global(.stream-info) { position: absolute; z-index: 5; inset-inline: 0; inset-block-start: 100%; box-shadow: 0 .5rem 1.5rem #0005; margin: .6rem 0 .2rem; padding: .75rem; border: var(--border-thin); border-radius: .5rem; background: var(--color-bg); font-size: .8rem; color: var(--color-text-secondary); }
 </style>
+
+<script>
+  document.querySelectorAll<HTMLImageElement>('[data-preview-photo]').forEach(image => {
+    const fallback = () => { image.hidden = true; };
+    image.addEventListener('error', fallback, { once: true });
+    if (image.complete && !image.naturalWidth) fallback();
+  });
+</script>
