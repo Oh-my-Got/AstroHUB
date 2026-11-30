@@ -317,3 +317,24 @@ These checks extend the matrices above; they are not passed test results.
   replay loops when an observatory disappears.
 - Privacy: account/auth responses private/no-store; no personal data in shared HTML/cache,
   CSRF/Origin and ownership enforced, tokens/passwords absent from output and logs.
+
+## 18. Development incidents
+
+### 2026-11-25 — ALMA catalogue update broke the homepage
+
+- **Observed.** The local homepage displayed `Cannot build the public catalogue`. The public
+  catalogue endpoint selected `camera_label` and `preview` before the local PostgreSQL schema
+  had those columns. PostgreSQL logged `column observatories.camera_label does not exist`.
+- **Additional defect.** The apostrophe in `ALMA's` broke the quoted description in both the
+  TypeScript catalogue import and the SQL migration.
+- **Resolution.** Corrected the quoting in both files, applied the migration to the local
+  database and restarted the development servers. In Chrome, the homepage loaded and the ALMA
+  card showed the new preview and `Observatory site webcam`. Both type checks, 11 focused tests
+  and migration execution on a separate PostgreSQL database also passed.
+- **Lesson.** For a catalogue change that adds columns, verify the migration against the
+  previous schema and apply it before starting the backend that queries those columns. Check
+  `GET /api/observatories` and reload `/` against the migrated database. Type checks can pass
+  while the running database still has the previous schema.
+
+[Catalogue import](../backend/src/catalogue-live.ts) ·
+[Catalogue media migration](../backend/prisma/migrations/20261125110000_catalogue_card_media/migration.sql)

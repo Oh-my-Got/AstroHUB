@@ -129,6 +129,8 @@ Google — альтернативный способ входа. Различа�
 
 ## 6. Избранное: данные и карточки
 
+Editorial amendment (2026-11-27, ADR-037): after the existing authenticated aggregate favourites read and normalization, apply the same frontend editorial projection as the homepage. Shared cards use editorial names/location detail/camera labels when supplied. Identity, session/CSRF handling, ownership checks, mutations and rollback are unchanged. See [editorial contract](EDITORIAL_CONTENT.md).
+
 - После проверки сессии загружать избранное одним JOIN/агрегированным запросом по текущему `user.id`. Отдельная проверка сессии не считается N+1.
 - Получать все необходимые поля карточки за этот запрос; исключить запрос observatory для каждого favorite. Если cache хранится отдельно, допускается один batch read, не per-card fetch.
 - Переиспользовать общие `ObservatoryGrid` и `ObservatoryCard` по HOME_PAGE_ARCHITECTURE.md. Это presentation-only компоненты: внутренние fetch и polling запрещены во всех режимах; данные, personal state и callbacks передаёт page owner.

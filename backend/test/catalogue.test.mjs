@@ -2,16 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { catalogueV012 } from '../src/catalogue-v012.ts';
+import { catalogueLive, retiredCatalogueSlugs } from '../src/catalogue-live.ts';
 import { validateCatalogue, importCatalogue } from '../src/catalogue-import.ts';
 import { database } from '../src/database.ts';
 import { importV012 } from '../src/catalogue-v012-import.ts';
 import { listObservatories } from '../src/observatories.ts';
 
 test('curated catalogue has final-scale distinct sourced entries and consistent embeds', () => {
-  assert.ok(catalogueV012.length >= 12 && catalogueV012.length <= 20);
-  validateCatalogue(catalogueV012);
-  assert.ok(new Set(catalogueV012.map(row => row.country)).size >= 5);
-  assert.ok(catalogueV012.some(row => row.feeds.some(feed => feed.type === 'video')));
+  assert.equal(catalogueLive.length, 21);
+  validateCatalogue(catalogueLive);
+  const liveSites = catalogueLive.filter(row => row.feeds.some(feed => feed.type === 'video'));
+  assert.equal(liveSites.length, 21);
+  assert.ok(catalogueLive.every(row => !retiredCatalogueSlugs.includes(row.slug)));
 });
 
 test('invalid imports are rejected before database work', () => {

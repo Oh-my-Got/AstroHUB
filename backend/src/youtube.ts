@@ -1,5 +1,22 @@
 import type {StreamData,StreamFeed} from './streams-model.ts';
-export const supportedStream=(feed:StreamFeed)=>feed.provider==='YouTube'&&feed.type==='video'&&!!feed.embedRef&&/^[A-Za-z0-9_-]{11}$/.test(feed.embedRef);
+import {recurringSource} from './recurring-sources.ts';
+export const supportedStream=(feed:StreamFeed)=>!!recurringSource(feed)||(feed.provider==='YouTube'&&feed.type==='video'&&!!feed.embedRef&&/^[A-Za-z0-9_-]{11}$/.test(feed.embedRef));
+
+// Documented Data API endpoints only; credentials never leave the backend.
+class YouTubeRequestError extends Error {readonly status:number;constructor(status:number){super('YouTube request unavailable');this.status=status;}}
+export function createYouTubeRequest(request:typeof fetch=fetch,key=()=>process.env.YOUTUBE_API_KEY) {
+ return async (resource:'search'|'videos',params:Record<string,string>):Promise<unknown>=>{
+  if(!key())throw new Error('Provider not configured');
+  const url=new URL(`https://www.googleapis.com/youtube/v3/${resource}`);
+  url.search=new URLSearchParams({...params,key:key()!}).toString();
+  try {
+   const response=await request(url,{signal:AbortSignal.timeout(8000),redirect:'error'});
+   if(!response.ok)throw new YouTubeRequestError(response.status);
+   const text=await response.text();if(text.length>262144)throw new Error();
+   return JSON.parse(text);
+  }catch(error){if(error instanceof YouTubeRequestError)throw error;throw new Error('YouTube request unavailable');}
+ };
+}
 export function parseYouTube(value:unknown,id:string):StreamData {
  if(!value||typeof value!=='object'||!('items' in value)||!Array.isArray(value.items))throw new Error('Invalid provider data');
  const rows=value.items as Array<{id?:unknown;snippet?:{liveBroadcastContent?:unknown};status?:{embeddable?:unknown}}>;
@@ -11,21 +28,17 @@ export function parseYouTube(value:unknown,id:string):StreamData {
 }
 export function createYouTubeProvider(request:typeof fetch=fetch,clock=Date.now,key=()=>process.env.YOUTUBE_API_KEY) {
  let blockedUntil=0,minute=0,minuteCalls=0,day='',calls=0;
+ const api=createYouTubeRequest(request,key);
  return async (feed:StreamFeed):Promise<StreamData>=>{
-  if(!supportedStream(feed)||!key())throw new Error('Provider not configured');
+  if(recurringSource(feed)||!supportedStream(feed)||!key())throw new Error('Provider not configured');
   const now=clock(),today=new Date(now).toISOString().slice(0,10);
   if(today!==day){day=today;calls=0;}
   if(now-minute>=60_000){minute=now;minuteCalls=0;}
   if(now<blockedUntil||calls>=4000||minuteCalls>=30)throw new Error('Provider backoff');
   minuteCalls++;calls++;
-  const url=new URL('https://www.googleapis.com/youtube/v3/videos');
-  url.search=new URLSearchParams({part:'snippet,status',id:feed.embedRef!,fields:'items(id,snippet/liveBroadcastContent,status/embeddable)',key:key()!}).toString();
   try {
-   const response=await request(url,{signal:AbortSignal.timeout(8000),redirect:'error'});
-   if(!response.ok){blockedUntil=now+(response.status===403?24*60*60_000:5*60_000);throw new Error('Provider unavailable');}
-   const text=await response.text();if(text.length>65536)throw new Error('Provider response too large');
-   return parseYouTube(JSON.parse(text),feed.embedRef!);
-  } catch {blockedUntil=Math.max(blockedUntil,now+60_000);throw new Error('Stream provider unavailable');}
+   return parseYouTube(await api('videos',{part:'snippet,status',id:feed.embedRef!,fields:'items(id,snippet/liveBroadcastContent,status/embeddable)'}),feed.embedRef!);
+  } catch(error) {blockedUntil=Math.max(blockedUntil,now+(error instanceof YouTubeRequestError?(error.status===403?24*60*60_000:5*60_000):60_000));throw new Error('Stream provider unavailable');}
  };
 }
 export const fetchYouTube=createYouTubeProvider();

@@ -6,9 +6,10 @@ export async function listFavorites(token:string|undefined) {
     const session=await lockedSession(tx,token);
     if(!session)throw new AuthError(401,'sign_in_required');
     // One owner-scoped query for all card data; never invoke providers/cache refresh.
-    const observatories=await tx.$queryRaw<Array<{id:number;slug:string;name:string;country:string;latitude:number;longitude:number;knownFeedTypes:string[]}>>`
-      SELECT o.id,o.slug,o.name,o.country,o.latitude,o.longitude,
-        COALESCE(array_agg(DISTINCT feeds.type::text) FILTER (WHERE feeds.enabled), ARRAY[]::text[]) AS "knownFeedTypes"
+    const observatories=await tx.$queryRaw<Array<{id:number;slug:string;name:string;country:string;latitude:number;longitude:number;cameraLabel:string|null;preview:unknown;knownFeedTypes:string[];sourceSummaries:Array<{title:string;provider:string;type:string}>}>>`
+      SELECT o.id,o.slug,o.name,o.country,o.latitude,o.longitude,o.camera_label AS "cameraLabel",o.preview,
+        COALESCE(array_agg(DISTINCT feeds.type::text) FILTER (WHERE feeds.enabled), ARRAY[]::text[]) AS "knownFeedTypes",
+        COALESCE(jsonb_agg(jsonb_build_object('title',feeds.title,'provider',feeds.provider,'type',feeds.type) ORDER BY feeds.id) FILTER (WHERE feeds.enabled), '[]'::jsonb) AS "sourceSummaries"
       FROM favorites f JOIN observatories o ON o.id=f.observatory_id
       LEFT JOIN feeds ON feeds.observatory_id=o.id
       WHERE f.user_id=${session.user.id}

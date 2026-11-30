@@ -11,7 +11,8 @@ export function mapSitesFromSnapshot(text: string): MapSite[] {
         !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug) || typeof row.name !== 'string' || !row.name.trim()) throw new Error('Invalid map catalogue');
     if (typeof row.latitude !== 'number' || !Number.isFinite(row.latitude) || Math.abs(row.latitude) > 90 ||
         typeof row.longitude !== 'number' || !Number.isFinite(row.longitude) || Math.abs(row.longitude) > 180) continue;
-    sites.push({ id: Number(row.id), slug: row.slug, name: row.name, latitude: row.latitude, longitude: row.longitude });
+    if (row.displayName !== undefined && (typeof row.displayName !== 'string' || !row.displayName.trim())) throw new Error('Invalid map display name');
+    sites.push({ id: Number(row.id), slug: row.slug, name: typeof row.displayName === 'string' ? row.displayName : row.name, latitude: row.latitude, longitude: row.longitude });
   }
   if (new Set(sites.map(site => site.id)).size !== sites.length) throw new Error('Duplicate map site');
   return sites;

@@ -3,6 +3,8 @@
 Статус: архитектурный контракт для реализации в Codex.
 Назначение файла в проекте: `docs/OBSERVATORY_DETAIL_ARCHITECTURE.md`.
 
+Approved editorial amendment (2026-11-27, ADR-037): after successful core validation, resolve optional frontend JSON by the core slug. Editorial displayName/description override public name/metadata/About presentation; optional locationDetail and streamDescription populate the existing location and stream text. Database fields remain required core/fallback data. No editorial entry creates a route or changes 404/503 or visibility behaviour. See [editorial contract and workflow](EDITORIAL_CONTENT.md). This amendment takes precedence over the core-only metadata wording below.
+
 Документ самодостаточен. Он фиксирует поведение шаблона, границы данных и требования к реализации. Точные размеры, брейкпоинты, названия внутренних API и мелкое разбиение компонентов выбираются при работе с проектом.
 
 ## 1. Маршрут и режим рендеринга
@@ -129,7 +131,7 @@ GET /observatories/[slug]
   feed status → first-party endpoint → provider/cache
   session/favourite → authenticated first-party endpoint
 
-Явное действие пользователя на выбранном feed:
+Инициализация страницы (первый поддерживаемый feed) или выбор другого feed:
   → загрузка player SDK / iframe / media
   → локальный player success или локальная ошибка
 ```
@@ -142,21 +144,15 @@ Backend endpoints ограничивают timeout, валидируют отв�
 
 Персональные ответы не попадaют в общий CDN/cache. Общий HTML не должен содержать чужое session/favourite state. Если добавляется кэш core, его политика и допустимая давность явно согласуются; не вводить неоговоренную подмену core failure устаревшей копией.
 
-## 6. Media: загрузка только по действию пользователя
+## 6. Media: открытие при заходе на страницу
 
-В исходном HTML отображать легкий facade: собственный или кэшированный poster, название источника, краткое описание и кнопку «Открыть трансляцию». Для отсутствующего visual использовать простой placeholder.
+В исходном HTML отображать легкий placeholder. После инициализации клиентского контроллера автоматически открыть первый поддерживаемый video feed: загрузить SDK и iframe, не ожидая status API. Если подходящего feed нет, оставить placeholder и ссылки на источники.
 
-До явного нажатия или клавиатурной активации:
+Автоматическое открытие не запускает воспроизведение: сохранять `autoplay=0` и стандартные controls YouTube. Не перемещать фокус при автоматическом открытии или его ошибке. Отдельных кнопок открытия/закрытия и сообщения о готовности нет. Другие источники доступны обычными ссылками. Даты погоды доступны через компактную всплывающую подсказку.
 
-- не создавать third-party iframe, player или media source;
-- не загружать SDK, player bundle и его зависимые запросы;
-- не запускать autoplay;
-- не использовать viewport visibility, hover, hydration или idle как разрешение загрузить player;
-- не выполнять speculative preconnect/prefetch к player provider.
+В каталоге и карточках SDK, iframe и media не загружать. Без JavaScript доступны обычные ссылки на источники.
 
-`loading="lazy"` у iframe не обеспечивает это правило. URL iframe или динамический import появляются только в обработчике явной активации. Внешние ссылки остаются обычными ссылками. Статус провайдера можно получать сервером независимо от player; он не должен незаметно загружать player в браузере.
-
-Ошибка embed, запрет воспроизведения или ограничения провайдера остаются внутри media-блока. Дать повторную попытку и ссылку на официальный источник. При смене feed или уходе со страницы освободить предыдущий player. Валидировать разрешенные URL/провайдеры; не вставлять произвольный HTML из базы или API.
+Ошибка embed, запрет воспроизведения или ограничения провайдера остаются внутри media-блока. Предложить перезагрузку страницы и ссылку на официальный источник. При смене feed или уходе со страницы освободить предыдущий player. Валидировать разрешенные URL/провайдеры; не вставлять произвольный HTML из базы или API.
 
 ## 7. Responsive layout: один DOM
 
@@ -243,7 +239,7 @@ Runtime route может быть включен в sitemap из каталог�
 6. Enrichment блоки обновляются независимо, с конечными timeout и локальными ошибками.
 7. `unknown != offline`; старый status имеет явную отметку давности.
 8. Known feeds не исчезают при отказе status provider; source link и явная попытка запуска доступны.
-9. До явной активации нет запросов браузера к player SDK, iframe или media. Проверить также после scroll, hover и hydration.
+9. На detail первый поддерживаемый плеер открывается автоматически без autoplay и переноса фокуса; в каталоге запросов к player SDK, iframe и media нет.
 10. Один DOM обслуживает portrait и wide layout; одновременно не создаются два player.
 11. Wide layout ориентируется на 2fr/1fr; рост контента сохраняет обычную прокрутку. CSS Scroll Snap отсутствует, включая унаследованные site styles.
 12. Неизвестные session/favourite не становятся anonymous/false по умолчанию; персональные данные не смешиваются между пользователями.
@@ -251,7 +247,7 @@ Runtime route может быть включен в sitemap из каталог�
 14. Metadata и canonical доступны в серверном HTML; error responses не являются soft 404.
 15. Клавиатура, screen-reader announcements, no-JS fallback, длинный контент и zoom остаются работоспособными.
 
-Проверять отказоустойчивость через контролируемые ответы: core not found, core timeout, медленная погода, недоступный status provider, stale status, unknown session, ошибка favourite mutation и ошибка embed. В network trace сравнить начальную загрузку и момент явного запуска player. Для layout проверить узкий portrait, широкий landscape и короткое широкое окно с длинным списком feeds.
+Проверять отказоустойчивость через контролируемые ответы: core not found, core timeout, медленная погода, недоступный status provider, stale status, unknown session, ошибка favourite mutation и ошибка embed. В network trace проверить автоматическое открытие на detail и отсутствие player-запросов в каталоге. Для layout проверить узкий portrait, широкий landscape и короткое широкое окно с длинным списком feeds.
 
 ## 13. Технические ссылки
 
@@ -259,3 +255,8 @@ Runtime route может быть включен в sitemap из каталог�
 
 - [Astro: on-demand rendering](https://docs.astro.build/en/guides/on-demand-rendering/) — adapter и отключение prerender для маршрута.
 - [Astro: server islands](https://docs.astro.build/en/guides/server-islands/) — необязательный механизм отложенного серверного enrichment.
+
+
+## Recurring programme amendment (2026-11-29, ADR-038)
+
+A validated YouTube `recurring:<slug>` feed identifies a stable physical programme. Initial SSR renders its programme, editorial content and channel-directory link without a session player. The existing streams enhancement may supply an optional verified `videoId` from StreamCache. Only fresh successful live/embeddable status creates a player; expiry, offline, scheduled, stale, unavailable or ambiguous resolution removes it. Current source links follow the verified video while fresh, then return to the directory. A recurring detail periodically rereads the backend cache; provider calls remain deduplicated and quota-bounded in the backend. The static catalogue never initializes a player.

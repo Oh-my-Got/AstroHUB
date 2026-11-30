@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type {CatalogueObservatory} from '../lib/catalogue';
 import {mapSitesFromSnapshot} from '../lib/map-data';
+import {cardIdentity,countryFlag} from '../lib/card-presentation';
 import type {MapController} from '../lib/leaflet-map';
 
 export default function ObservatoryMap({datasetId='observatory-catalogue'}:{datasetId?:string}) {
@@ -37,21 +38,22 @@ export default function ObservatoryMap({datasetId='observatory-catalogue'}:{data
   const message=state==='error'?'Map unavailable. Use the observatory locations below.':state==='empty'?'No map coordinates are available. All observatories remain in the list below.':state==='loading'?'Loading map… The location list remains available.':state==='ready'?(tileError?'Map tiles unavailable. Markers and location links remain available.':''):'Interactive map not loaded. The location list below is always available.';
   return <div className="map-composition"><div className="observatory-map" data-map-state={state} onKeyDown={escape}>
     <div className="map-controls" hidden={state!=='ready'}>
-      <button type="button" onClick={()=>controller.current?.zoomIn()} aria-label="Zoom map in">+</button>
-      <button type="button" onClick={()=>controller.current?.zoomOut()} aria-label="Zoom map out">−</button>
-      <button type="button" onClick={()=>controller.current?.reset()}>World view</button>
-      <button type="button" aria-pressed={interaction} onClick={toggle}>{interaction?'Disable map interaction':'Enable map interaction'}</button>
+      <div className="map-zoom-controls" role="group" aria-label="Map zoom">
+        <button type="button" onClick={()=>controller.current?.zoomIn()} aria-label="Zoom map in">+</button>
+        <button type="button" onClick={()=>controller.current?.zoomOut()} aria-label="Zoom map out">−</button>
+        <button type="button" onClick={()=>controller.current?.reset()} aria-label="World view" title="World view"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></button>
+      </div>
+      <button className="map-lock" type="button" aria-pressed={interaction} onClick={toggle} title="Locking the map prevents accidental movement while scrolling the page. Unlock to drag or pinch; Escape locks it again."><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d={interaction?'M9 10V6a4 4 0 0 1 8 0':'M8 10V6a4 4 0 0 1 8 0v4'}/><path d="M12 14v3"/></svg>{interaction?'Lock map':'Unlock map'}</button>
     </div>
-    <p id={`map-help-${datasetId}`} className="map-instructions" hidden={state!=='ready'}>Use the zoom buttons or select a marker. Enable interaction to drag, pinch or pan with arrow keys. Escape disables interaction; Tab leaves the map. Page scrolling works while interaction is disabled.</p>
+    <p id={`map-help-${datasetId}`} className="map-instructions" hidden={state!=='ready'}>Use the zoom buttons or select a marker. Unlock the map to drag, pinch or pan with arrow keys. Escape locks the map; Tab leaves the map. Page scrolling works while interaction is disabled.</p>
     <div ref={surface} className="map-surface" role="region" aria-label="World map of observatory locations" aria-describedby={`map-help-${datasetId}`} tabIndex={state==='ready'?0:-1} />
     <p role="status" className="map-status" hidden={!message}>{message}</p>
   </div><aside className="map-selection" aria-label="Selected observatory" aria-live="polite">
       {selected ? <>
-        <p className="eyebrow">{selected.country}</p><h3>{selected.name}</h3>
-        <a href={'/observatories/'+selected.slug+'/'}>Explore this observatory ↗</a>
-        <p className="map-coordinates">{Math.abs(selected.latitude!).toFixed(2)}° {selected.latitude!>=0?'N':'S'} / {Math.abs(selected.longitude!).toFixed(2)}° {selected.longitude!>=0?'E':'W'}</p>
-
-        <label className="map-picker">Choose an observatory<select value={selected.id} onChange={event=>{const site=choices.find(site=>site.id===Number(event.target.value))??null;setSelected(site);if(site&&site.latitude!==null&&site.longitude!==null)controller.current?.focus(site.latitude,site.longitude);}}>{choices.map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label>
+        <div className="map-selection-heading"><p className="eyebrow">{countryFlag(selected.country)&&<img className="map-country-flag" src={`/images/flags/${countryFlag(selected.country)}.svg`} alt="" width="22" height="15"/>}{selected.country}{selected.locationDetail && ` · ${selected.locationDetail}`}</p><a href={'/observatories/'+selected.slug+'/'}>Explore observatory <span aria-hidden="true">→</span></a></div>
+        <h3>{selected.displayName ?? cardIdentity(selected.name).name}</h3>
+        <p className="map-coordinates"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>{Math.abs(selected.latitude!).toFixed(2)}° {selected.latitude!>=0?'N':'S'} · {Math.abs(selected.longitude!).toFixed(2)}° {selected.longitude!>=0?'E':'W'}</p>
+        <label className="map-picker">Choose an observatory<select value={selected.id} onChange={event=>{const site=choices.find(site=>site.id===Number(event.target.value))??null;setSelected(site);if(site&&site.latitude!==null&&site.longitude!==null)controller.current?.focus(site.id);}}>{choices.map(site=><option key={site.id} value={site.id}>{site.displayName ?? site.name}</option>)}</select></label>
       </> : <><p className="eyebrow">Your next destination</p><h3>A world of discovery.</h3><p>Select a map marker or browse the observatory locations below.</p></>}
     </aside></div>;
 }

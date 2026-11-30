@@ -5,6 +5,8 @@
   --color-overlay-strong: #081d2f77;
   --color-overlay-soft: #081d2f11;
   --color-bg: #081d2f;
+  --color-editorial-surface: rgb(19 29 46 / .94);
+  --color-card-surface: #1a2638;
   --color-surface: #0d263e;
   --color-surface-alt: #19364e;
   --color-surface-hover: #24445d;

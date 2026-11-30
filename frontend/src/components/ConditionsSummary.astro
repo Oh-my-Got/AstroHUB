@@ -1,41 +1,45 @@
 ---
-import { formatDateTime } from '../lib/date-time';
-import { conditionsText, type Conditions } from '../lib/conditions';
-interface Props { conditions?: Conditions | null; snapshot?: boolean; }
-const { conditions = null, snapshot = false } = Astro.props;
-const data = conditions?.data;
-const fields = [ ['temperatureC', 'Temperature', '°C'], ['humidityPercent', 'Humidity', '%'], ['cloudCoverPercent', 'Cloud cover', '%'], ['windSpeedKmh', 'Wind speed', 'km/h'] ] as const;
+import DetailInfo from './DetailInfo.astro';
+const fields = [
+  ['temperatureC', 'Temperature', 'M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0Z'],
+  ['humidityPercent', 'Humidity', 'M8 3C6 6 3 9 3 12a5 5 0 0 0 10 0c0-3-3-6-5-9ZM15 5c2 3 6 7 6 11a5 5 0 0 1-9 3'],
+  ['windSpeedKmh', 'Wind speed', 'M3 8h10a2 2 0 1 0-2-2M3 12h16a2 2 0 1 0-2-2M3 16h10a2 2 0 1 1-2 2'],
+] as const;
 ---
-<div class:list={["conditions-summary", {snapshot}]} data-conditions-state={conditions?.state ?? 'unknown'}>
-  {!snapshot && <p data-condition-status>{conditionsText(conditions, snapshot)}</p>}
-
-
-  <details class:list={{'snapshot-details': snapshot}} open={!snapshot}>
-    <summary>{snapshot ? 'Weather details & freshness' : 'Observing conditions'}</summary>
-    {snapshot && <p data-condition-status>{conditionsText(conditions, snapshot)}</p>}
-  <dl hidden={!data}>{fields.filter(([key]) => !snapshot || key !== 'cloudCoverPercent').map(([key,label,unit]) => <div><dt>{label}</dt><dd data-condition-field={key}>{data?.[key] == null ? 'Unknown' : `${data[key]} ${unit}`}</dd></div>)}</dl>
-  <p class="conditions-times" hidden={!data}>Modelled for <time data-condition-time="observedAt" datetime={data?.observedAt}>{formatDateTime(data?.observedAt)}</time><br />Retrieved <time data-condition-time="fetchedAt" datetime={conditions?.fetchedAt ?? undefined}>{formatDateTime(conditions?.fetchedAt)}</time><br />Fresh until <time data-condition-time="expiresAt" datetime={conditions?.expiresAt ?? undefined}>{formatDateTime(conditions?.expiresAt)}</time></p>
-  </details>
+<div class="conditions-summary" data-conditions-state="unknown">
+  <div class="cloud-cover" role="group" aria-label="Cloud cover">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 18a5 5 0 1 1 1.1-9.9 6 6 0 0 1 11 3.9 3 3 0 0 1 0 6Z" />
+    </svg>
+    <div><strong data-cloud-label>Cloud cover unknown</strong><span data-sky-visibility></span></div>
+    <strong class="cloud-value" data-condition-field="cloudCoverPercent">—</strong>
+  </div>
+  <dl>{fields.map(([key, label, path]) => <div>
+    <dt><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d={path} /></svg>{label}</dt>
+    <dd data-condition-field={key}>—</dd>
+  </div>)}</dl>
+  <DetailInfo label="Weather data details">
+    <p slot="notice" class="detail-refresh-notice" data-conditions-notice role="status"></p>
+    <div class="conditions-times">
+      <p data-condition-status>No cached conditions data.</p>
+      <p data-weather-times hidden>
+        Modelled for <time data-condition-time="observedAt"></time><br />
+        Retrieved <time data-condition-time="fetchedAt"></time><br />
+        Fresh until <time data-condition-time="expiresAt"></time>
+      </p>
+    </div>
+  </DetailInfo>
 </div>
 <style>
-  .conditions-summary { min-inline-size: 0; overflow-wrap: anywhere; }
-  dl { margin-block: 1rem; }
-  dl div { margin-block: .5rem; }
-  dt { color: var(--color-text-secondary); font-size: .9rem; }
-  dd { margin: 0; }
-  .conditions-times { font-size: .85rem; color: var(--color-text-secondary); }
-  details:not(.snapshot-details) > summary { display: none; }
-  summary { cursor: pointer; color: var(--color-accent); font-size: .8rem; padding-block: .5rem; }
-  .snapshot { font-size: var(--text-small); padding-block-start: var(--space-2); }
-  .snapshot-details { grid-column: 1 / -1; }
-  .snapshot > dl > div { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .snapshot > dl { margin-block: .5rem; }
-  .snapshot [data-condition-status] { color: var(--color-text-secondary); font-size: .8rem; }
-  .conditions-summary:not(.snapshot)[data-conditions-state="success"] > [data-condition-status] { display: none; }
-  @media (min-width: 48rem) {
-    .conditions-summary:not(.snapshot) details > dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-    .conditions-summary:not(.snapshot) details > dl[hidden] { display: none; }
-    .conditions-summary:not(.snapshot) details > dl > div { min-inline-size: 0; margin: 0; padding: 0; }
-  }
-  .conditions-times { margin-block-end: 0; }
+  .conditions-summary { min-inline-size: 0; }
+  .cloud-cover { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem; min-block-size: 5.3rem; padding: .55rem .65rem; background: var(--detail-inset); border-radius: .6rem; }
+  .cloud-cover svg { inline-size: clamp(1.3rem, 2.5vw, 2rem); color: var(--color-text-secondary); }
+  .cloud-cover strong { display: block; line-height: 1.2; }
+  [data-sky-visibility] { display: block; color: var(--color-text-secondary); font-size: .75rem; line-height: 1.35; margin-block-start: .25rem; }
+  .cloud-value { font-variant-numeric: tabular-nums; font-size: clamp(1rem, 2.3vw, 1.6rem); white-space: nowrap; }
+  dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin-block: .75rem; }
+  dt { display: grid; grid-template-rows: 1.25rem minmax(2.35em, auto); align-items: start; gap: .25rem; line-height: 1.15; color: var(--color-text-secondary); font-size: .75rem; }
+  dd { margin: 0; font-size: .875rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .conditions-times p { margin: 0; }
+  .conditions-times p + p { margin-block-start: .45rem; }
 </style>

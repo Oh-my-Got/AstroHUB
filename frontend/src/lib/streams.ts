@@ -1,5 +1,5 @@
-import {formatDateTime} from './date-time';
-export interface StreamState {feedId:number;observatoryId?:number;state:'success'|'stale'|'unknown'|'unavailable';data:{status:'live'|'offline'|'scheduled'|'unknown';embeddable:boolean|null}|null;checkedAt:string|null;expiresAt:string|null;}
+import {formatDateTime} from './date-time.ts';
+export interface StreamState {feedId:number;observatoryId?:number;state:'success'|'stale'|'unknown'|'unavailable';data:{status:'live'|'offline'|'scheduled'|'unknown';embeddable:boolean|null;videoId?:string|null}|null;checkedAt:string|null;expiresAt:string|null;}
 export function normalizeStreams(value:unknown):StreamState[] {
  if(!Array.isArray(value))throw new Error('Invalid stream batch');
  const result:StreamState[]=[];
@@ -11,7 +11,8 @@ export function normalizeStreams(value:unknown):StreamState[] {
    if(!['live','offline','scheduled','unknown'].includes(item.data.status)||(item.data.embeddable!==null&&typeof item.data.embeddable!=='boolean'))throw new Error('Invalid stream data');
    const checked=Date.parse(item.checkedAt),expires=Date.parse(item.expiresAt);
    if(!Number.isFinite(checked)||!Number.isFinite(expires)||checked>Date.now()+5000||expires!==checked+15*60_000)throw new Error('Invalid stream timestamp');
-   if(Date.now()-checked<24*60*60_000){data={status:item.data.status,embeddable:item.data.embeddable};checkedAt=new Date(checked).toISOString();expiresAt=new Date(expires).toISOString();state=expires<=Date.now()?'stale':state;}
+   if(item.data.videoId!==undefined&&item.data.videoId!==null&&(typeof item.data.videoId!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(item.data.videoId)))throw new Error('Invalid resolved video');
+   if(Date.now()-checked<24*60*60_000){data={status:item.data.status,embeddable:item.data.embeddable,...(item.data.videoId!==undefined?{videoId:item.data.videoId}:{})};checkedAt=new Date(checked).toISOString();expiresAt=new Date(expires).toISOString();state=expires<=Date.now()?'stale':state;}
    else state='unknown';
   } else if(state==='success'||state==='stale')throw new Error('Missing stream data');
   result.push({feedId:item.feedId,...(item.observatoryId!==undefined?{observatoryId:item.observatoryId}:{}),state,data,checkedAt,expiresAt});

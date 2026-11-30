@@ -10,13 +10,16 @@ const publicFields = {
 export async function listObservatories(client: Prisma.TransactionClient = database) {
   const rows = await client.observatory.findMany({
     where: { listed: true },
-    select: { ...publicFields, feeds: { where: { enabled: true }, select: { type: true } } },
+    select: {
+      ...publicFields, cameraLabel: true, preview: true,
+      feeds: { where: { enabled: true }, select: { type: true, title: true, provider: true } },
+    },
     orderBy: { slug: 'asc' },
   });
   // Aggregate metadata only: no source/player payloads or provider requests.
   return rows.map(({ feeds, ...observatory }) => ({
-    ...observatory, knownFeedTypes: [...new Set(feeds.map(feed => feed.type))].sort(),
-  }));
+    ...observatory, sourceSummaries: feeds, knownFeedTypes: [...new Set(feeds.map(feed => feed.type))].sort(),
+  })).sort((a, b) => Number(b.knownFeedTypes.includes('video')) - Number(a.knownFeedTypes.includes('video')));
 }
 
 export function findObservatory(slug: string) {

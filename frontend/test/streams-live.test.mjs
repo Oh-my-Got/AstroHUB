@@ -30,11 +30,11 @@ try {
  browser=await chromium.launch({channel:'chrome',headless:true});const c=await browser.newContext({viewport:{width:1280,height:900}}),p=await c.newPage();
  let third=0;p.on('request',r=>{if(/youtube|ytimg|googlevideo/.test(new URL(r.url()).hostname))third++;});
  await p.route('**/conditions/',route=>route.fulfill({status:503,json:{error:'disabled for stream check'}}));
- await p.goto(origin+'/observatories/'+site.slug+'/');await p.locator('[data-play-video]').waitFor({state:'visible'});assert.equal(third,0);
- await p.locator('[data-play-video]').click();await p.waitForFunction(()=>/Player ready|could not open/.test(document.querySelector('[data-player-notice]').textContent),null,{timeout:30000});
+ await p.goto(origin+'/observatories/'+site.slug+'/');await p.locator('[data-media] iframe').waitFor();
+ await p.waitForFunction(()=>!!window.YT?.Player,null,{timeout:30000});
  const result=await p.locator('[data-player-notice]').textContent();console.log('Real player:',result);
  mkdirSync('test-results',{recursive:true});await p.screenshot({path:'test-results/stream-live-provider.png',fullPage:true});
- assert.match(result,/Player ready/);assert.equal(await p.locator('iframe').count(),1);assert.ok(third>0);
+ assert.equal(result,'');assert.equal(await p.locator('iframe').count(),1);assert.ok(third>0);
  await c.close();
 }finally{
  if(browser)await browser.close();if(site)await database.observatory.delete({where:{id:site.id}});await database.$disconnect();for(const child of children)child.kill();

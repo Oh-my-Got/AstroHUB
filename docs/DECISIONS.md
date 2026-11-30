@@ -805,3 +805,47 @@ Password accounts must re-enter their current password when starting each Google
 ## ADR-031 — AstroHUB name and visual foundation (2026-10-18)
 
 User renamed Observatory Live to **AstroHUB** and requested the first visual implementation slice. AstroHUB is the current interface and metadata name; historical milestone evidence retains its original name. D1 implements shared design tokens, serif display / sans-serif UI typography, surface rules and accessible control states. Composition, approved background and vintage satellite integration remain D2; Detail/Account composition remains D3 and final visual QA remains D4. No stack, route or deployment decision changes.
+
+
+## ADR-032 — Open detail player on entry (2026-11-24)
+
+User-approved: initialize the first supported video player when entering an observatory detail page, independently of status enrichment. Keep autoplay disabled and do not move focus on automatic initialization or failure. Source switching, retry, close and no-JavaScript source links remain available. Catalogue/cards never load players.
+
+Supersedes the explicit-activation-only detail media boundary in ADR-023 and ADR-028. Historical V0.11 verification records describe the previous behavior.
+
+
+## ADR-033 — Refresh visible catalogue status (2026-11-24)
+
+To fix live badges remaining unknown after the backend refresh or a detail visit, reread the aggregate cache once per minute after gallery activation while the document is visible. Back off on errors up to 15 minutes and refresh on history-cache restoration. Reads remain cache-only, shared and independent of card count; this supersedes the one-read-per-page-lifecycle restriction. Unsupported source links are not presented as YouTube status entries. The bounded backend refresh checks for new/expired feeds every minute while preserving the 15-minute provider TTL, single-flight and error backoff.
+
+The detail iframe loads independently of its optional monitoring SDK. A slow SDK or ready timeout keeps the iframe available; explicit provider errors retain local recovery. Restore an active player after history-cache navigation without moving focus or enabling autoplay.
+
+
+## ADR-034 — Minimal detail media and weather UI (2026-11-25)
+
+User-requested: remove Open/Close player controls, ready instructions and the playback footer explanation. Automatically embed the first supported feed; other sources remain links. Preserve local error feedback and page reload recovery. Weather timestamps appear when hovering the numeric values on wide screens, or tapping values on narrow/touch screens, with keyboard access preserved. This replaces the source-switching/close controls described in ADR-032.
+
+
+## ADR-035 — Shared compact observatory cards (2026-11-25)
+
+User-approved reference applies to the universal home/favorites grid. Reuse favorite controls, placeholder, normalized conditions and aggregate cache. Add public source title/provider/type summaries to both aggregate reads to derive compact descriptions without copying long link names. Use local SVG country flags because Windows renders regional-indicator emoji as initials. Use one fresh-status aggregate badge, cloud bands and freshness wording documented in HOME_PAGE_ARCHITECTURE.md. Do not infer current Live from a source title, stale cache or provider failure; do not infer overall observing quality solely from cloud percentage.
+
+
+## ADR-036 — Map controls, selection and single-world rendering (2026-11-25)
+
+User-requested map refactor keeps Leaflet/OSM and deferred React. Separate the vertical zoom/world controls from the explicit lock toggle; retain page scrolling, Escape and 44px hit areas. Synchronize selection between marker, picker and compact information panel; hover/focus tooltips do not select. Use integer zoom, non-repeating bounded tiles and matching ocean background. The vector atlas is a failure fallback, not a competing overlay. Replace individual country panels with one native disclosure index and shared background at all widths, superseding ADR-026's always-visible narrow-list presentation.
+
+## ADR-037 — Static frontend editorial registry (2026-11-27)
+
+User-approved: store optional displayName, description, locationDetail, cameraLabel and streamDescription in validated JSON keyed by existing observatory slugs, with optional private-to-the-build review metadata. PostgreSQL remains authoritative for functional catalogue data; existing API descriptions/names remain unchanged and provide presentation fallbacks. One server/build resolver supplies detail pages and the shared home/favourites/map dataset. Editorial data cannot create routes, bypass core failures or change publication rules.
+
+Camera labels are authored display strings, not classifications or feed entities. No schema/API changes, CMS, additional runtime dependencies or research-specific fields. ALMA's existing copy is transferred as legacy content without invented provenance. Editorial changes require frontend rebuild/deployment; new backend records still work through fallback. Validation is local; inventory membership and factual review remain separate. This clarifies ADR-006 and the core-only metadata wording in ADR-023 without changing their functional data or failure boundaries. See [contract, workflow and blank template](EDITORIAL_CONTENT.md).
+
+
+## ADR-038 — Recurring YouTube programmes without schema changes (2026-11-29)
+
+User-authorized scope: resolve the approved Everest all-sky and Harrow NIGHT programmes using the existing backend and StreamCache. A recurring Feed keeps its identity and a validated `recurring:<slug>` embed reference; its stable source URL is the known channel directory. The changing, verified video ID is optional JSON cache data, not a catalogue identity or a new column. Fixed-video and Twitch feeds retain their existing semantics.
+
+One backend process shares live-channel discovery every 30 minutes and batched verification every 15 minutes, with persisted discovery/backoff and coalesced concurrent requests. Current Data API documentation budgets search separately: normal load is 48 searches/day and up to 96 videos.list calls/day for the channel, not per source or visitor. No-active, restricted, ambiguous and failed states never select archived/unrelated fallback players. Scheduled status is recognized if a known candidate transitions to upcoming; future scheduled sessions are not proactively searched.
+
+Only fresh verified live references may initialize a recurring player. Expiry or unavailable resolution clears the player; the stable channel directory remains accessible. Existing background refresh and detail enhancement own refresh; no scheduler/service/dependency/schema is added. Discovery can lag a new session by 30 minutes and ending detection by the 15-minute status TTL. Multi-process deployment would need additional shared locking/quota coordination and is not selected here.

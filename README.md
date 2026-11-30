@@ -157,4 +157,4 @@ sitemap remain build snapshots; detail changes require no rebuild. See [V0.4 run
 
 ## V0.12 catalogue
 
-The approved 12-observatory catalogue, import commands and verification are documented in [V0.12](docs/V0_12_CATALOGUE.md). `db:seed` now imports the full selection; rebuild the frontend after catalogue changes.
+The original 12-observatory catalogue and its verification are documented in [V0.12](docs/V0_12_CATALOGUE.md). The current catalogue contains nine YouTube video sources followed by Siding Spring, Sutherland and Teide. `npm --prefix backend run db:catalogue` previews the import, `npm --prefix backend run db:catalogue -- --apply` applies it, and `db:seed` uses the same current selection. Rebuild the frontend after catalogue changes.

@@ -161,7 +161,7 @@ test('catalogue exposes deduplicated enabled source types without feed/player pa
     const row = rows.find(row => row.id === fixture.id);
     assert.deepEqual(row.knownFeedTypes, ['external']);
     assert.equal(row.feeds, undefined);
-    assert.deepEqual(Object.keys(row).sort(), ['id', 'slug', 'name', 'country', 'latitude', 'longitude', 'description', 'officialUrl', 'knownFeedTypes'].sort());
+    assert.deepEqual(Object.keys(row).sort(), ['id', 'slug', 'name', 'country', 'latitude', 'longitude', 'description', 'officialUrl', 'knownFeedTypes', 'sourceSummaries', 'cameraLabel', 'preview'].sort());
   } finally {
     if (fixture) await database.observatory.delete({ where: { id: fixture.id } });
   }

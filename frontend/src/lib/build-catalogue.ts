@@ -1,6 +1,7 @@
 import { getSecret } from 'astro:env/server';
 import { normalizeConditions } from './conditions';
 import { normalizeCatalogue, type CatalogueObservatory } from './catalogue';
+import { withCatalogueEditorial } from './observatory-editorial';
 
 let snapshot: Promise<CatalogueObservatory[]> | undefined;
 async function load(): Promise<CatalogueObservatory[]> {
@@ -11,7 +12,7 @@ async function load(): Promise<CatalogueObservatory[]> {
       signal: AbortSignal.timeout(8000), redirect: 'error', cache: 'no-store',
     });
     if (!response.ok) throw new Error();
-    const rows = normalizeCatalogue(await response.json());
+    const rows = withCatalogueEditorial(normalizeCatalogue(await response.json()));
     try {
       const cached = await fetch(new URL('/api/conditions/cache', base), { signal: AbortSignal.timeout(2000), redirect: 'error', cache: 'no-store' });
       if (cached.ok) {

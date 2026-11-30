@@ -26,4 +26,6 @@ const href='/account/?'+new URLSearchParams({returnTo,observatoryId:String(id)})
   .compact button[aria-pressed="true"] { color: var(--color-bg); background: var(--color-accent); }
   .bare { padding: 0; background: transparent; }
   .bare a, .bare button, .bare button[aria-pressed="true"] { background: transparent; border-color: transparent; color: var(--color-accent); }
+  .bare a, .bare button { inline-size: var(--favorite-target-size, 44px); min-block-size: var(--favorite-target-size, 44px); }
+  .bare a::before, .bare button::before { font-size: var(--favorite-icon-size, 1.85rem); transform: none; }
 </style>

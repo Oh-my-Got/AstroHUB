@@ -18,6 +18,8 @@ model Observatory {
   latitude    Float
   longitude   Float
   description String
+  cameraLabel String?  @map("camera_label")
+  preview     Json?
   officialUrl String   @map("official_url")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)

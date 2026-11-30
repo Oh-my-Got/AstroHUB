@@ -6,65 +6,96 @@ import DetailConditions from '../../components/DetailConditions.astro';
 import FeedsList from '../../components/FeedsList.astro';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import { getObservatory } from '../../lib/observatories';
+import { supportedPlayer } from '../../lib/player-source';
+import { resolveObservatoryEditorial } from '../../lib/observatory-editorial';
 
 export const prerender = false;
 
-const result = await getObservatory(Astro.params.slug);
+const removed = ['siding-spring', 'sutherland', 'teide'].includes(Astro.params.slug ?? '');
+const result = removed ? {status: 404 as const} : await getObservatory(Astro.params.slug);
 Astro.response.status = result.status;
 Astro.response.headers.set('Cache-Control', 'no-store');
 const observatory = result.status === 200 ? result.observatory : undefined;
-const title = observatory?.name ?? (result.status === 404
+const editorial = observatory ? resolveObservatoryEditorial(observatory) : undefined;
+const title = editorial?.name ?? (result.status === 404
   ? 'Observatory not found' : 'Observatory temporarily unavailable');
-const description = observatory?.description ?? (result.status === 404
+const description = editorial?.description ?? (result.status === 404
   ? 'This observatory could not be found. Browse the catalogue to find an observatory.'
   : 'Observatory information is temporarily unavailable. Please try again shortly.');
+const primary = observatory?.feeds.find(supportedPlayer);
 ---
 <SiteLayout title={title + ' | AstroHUB'} description={description} noindex={!observatory} canonicalPath={observatory ? `/observatories/${observatory.slug}/` : undefined} mainLabel="Observatory detail" editorial>
-  {observatory ? <>
-    <div class="detail-banner">
-  <header class="detail-heading">
+  {observatory ? <article class="detail-page">
+    <header class="detail-heading">
+      <p class="eyebrow">{observatory.country}{editorial?.locationDetail && ` · ${editorial.locationDetail}`}</p>
+      <div class="detail-title">
+        <h1>{title}</h1>
+        <FavoriteControl compact bare id={observatory.id} name={title} returnTo={`/observatories/${observatory.slug}/`} />
+      </div>
+      <p class="favorite-notice" data-favorite-notice role="status"></p>
+      <div class="detail-meta">
+        <span>{Math.abs(observatory.latitude).toFixed(2)}° {observatory.latitude >= 0 ? 'N' : 'S'} · {Math.abs(observatory.longitude).toFixed(2)}° {observatory.longitude >= 0 ? 'E' : 'W'}</span>
+        <a href={observatory.officialUrl}>Official website <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+    <div class="detail-panels">
+      <div class="media-heading">
+        <h2 id="media-heading">A window into the night</h2>
+        {primary && <span class="media-status" data-primary-stream={primary.id} data-status="unknown">Status unknown</span>}
+      </div>
+      <ObservatoryMedia feed={primary} />
+      <FeedsList feeds={observatory.feeds} slug={observatory.slug} primary={primary} description={editorial?.streamDescription} />
+      <DetailConditions slug={observatory.slug} />
+    </div>
+    <section class="detail-history" aria-labelledby="history-heading">
+      <h2 id="history-heading">About the observatory</h2>
+      <p class="detail-description">{description}</p>
+    </section>
+    <footer class="detail-footer">
+      <WeatherAttribution inline />
+      <a href="/#observatories">Explore other observatories <span aria-hidden="true">→</span></a>
+    </footer>
+  </article> : <div class="detail-error">
     <h1>{title}</h1>
-  </header>
-
-    <div class="detail-introduction">
-      <div class="detail-overview"><p class="detail-description">{observatory.description} <a class="official-link" href={observatory.officialUrl}>Official observatory website <span aria-hidden="true">↗</span></a></p></div>
-      <dl class="observatory-facts"><div><dt>Location</dt><dd>{observatory.country}</dd></div><div><dt>Coordinates</dt><dd>{Math.abs(observatory.latitude).toFixed(2)}° {observatory.latitude >= 0 ? 'N' : 'S'} / {Math.abs(observatory.longitude).toFixed(2)}° {observatory.longitude >= 0 ? 'E' : 'W'}</dd></div></dl>
+    <p>{description}</p>
+    <div class="detail-actions">
+      {result.status === 503 && <a href={Astro.url.pathname}>Try again</a>}
+      <a href="/#observatories">Browse observatories <span aria-hidden="true">↑</span></a>
     </div>
-    </div>
-    <div class="detail-panels"><ObservatoryMedia feeds={observatory.feeds}><div slot="heading-actions" class="media-favorite"><FavoriteControl compact bare id={observatory.id} name={observatory.name} returnTo={'/observatories/'+observatory.slug+'/'} /><p data-favorite-notice role="status"></p></div></ObservatoryMedia><div class="detail-sidebar"><DetailConditions slug={observatory.slug} /><FeedsList feeds={observatory.feeds} slug={observatory.slug}/></div></div>
-    <div class="detail-return"><span class="eyebrow">Keep exploring</span><a href="/#observatories">Return to the observatory atlas <span aria-hidden="true">↗</span></a></div>
-  </> : <div class="detail-error"><h1>{title}</h1><p class="eyebrow">{result.status === 404 ? 'Destination not found' : 'Temporarily unavailable'}</p><p>{description}</p><div class="detail-actions">{result.status === 503 && <a href={Astro.url.pathname}>Try again</a>}<a href="/#observatories">Browse observatories <span aria-hidden="true">↗</span></a></div></div>}
-
-  {observatory && <><aside class="page-help" aria-label="Playback information"><p>Choose a source to open its player. Nothing plays automatically. Opening a player connects your browser to YouTube. Playback uses YouTube’s controls.</p><noscript><p>Use the observation source links to watch without JavaScript.</p></noscript></aside><WeatherAttribution /></>}
+  </div>}
 </SiteLayout>
-
 <script>
-  import {mountFavorites} from '../../lib/favorites-controller';
+  import { mountFavorites } from '../../lib/favorites-controller';
   mountFavorites();
 </script>
-
 <style>
-  .detail-heading h1 { font-size: clamp(2.75rem, 5.4vw, 5.5rem); max-inline-size: 18ch; line-height: 1.08; margin-block: 0 1rem; }
-  .detail-introduction { display: grid; gap: .5rem; padding-block-end: 2.5rem; margin-block-end: 2.5rem; border-block-end: var(--border-thin); }
-  .detail-overview { min-inline-size: 0; }
-  .detail-description { max-inline-size: 44rem; font-size: clamp(1.125rem, 1.6vw, 1.4rem); line-height: 1.8; margin-block: 0; color: var(--color-text-secondary); }
-  .detail-actions { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; }
-  .official-link { display: inline; margin-inline-start: .4em; font-size: .85em; text-decoration: none; }
-  .official-link:hover { text-decoration: underline; }
-  .observatory-facts { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1rem 2.5rem; }
-  .observatory-facts > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; }
-  .observatory-facts dt { color: var(--color-accent); font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; }
-  .observatory-facts dd { margin: 0; color: var(--color-text-secondary); }
-  .detail-panels { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: clamp(1.5rem, 3vw, 3rem); align-items: start; }
-  .detail-sidebar { min-inline-size: 0; display: grid; gap: 2rem; }
+  .detail-page { --detail-panel: #192537; --detail-inset: #131d2e; max-inline-size: 75rem; margin-inline: auto; padding: clamp(1rem, 3vw, 2.5rem); background: var(--color-editorial-surface); border-radius: 1rem; }
+  .detail-heading { border-block-end: var(--border-thin); padding-block-end: .85rem; margin-block-end: .65rem; }
+  .detail-heading .eyebrow { margin: 0 0 .35rem; font-size: .78rem; }
+  .detail-title { --favorite-icon-size: clamp(2.4rem, 4vw, 3.35rem); --favorite-target-size: max(2.75rem, var(--favorite-icon-size)); display: grid; grid-template-columns: minmax(0, auto) var(--favorite-target-size); justify-content: start; align-items: center; gap: clamp(.5rem, 3vw, 2rem); }
+  .detail-title h1 { font-size: clamp(2.1rem, 5vw, 4rem); margin: 0; }
+  .detail-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem clamp(1rem, 4vw, 4rem); color: var(--color-text-secondary); font-size: .85rem; margin-block-start: .25rem; }
+  .detail-meta a, .detail-footer > a { text-decoration: none; }
+  .detail-meta a:hover, .detail-footer > a:hover { text-decoration: underline; }
+  .favorite-notice { margin: 0; font-size: .85rem; color: var(--color-text-secondary); }
+  .favorite-notice:empty { display: none; }
+  .detail-panels { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "heading" "media" "stream" "weather"; align-items: start; gap: .8rem clamp(1rem, 2.4vw, 1.75rem); min-inline-size: 0; }
+  .media-heading { grid-area: heading; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; min-inline-size: 0; }
+  .media-heading h2, .detail-history h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); }
+  .media-status { color: var(--color-text-secondary); font-size: .8rem; }
+  .media-status::before { content: ""; display: inline-block; inline-size: .5rem; block-size: .5rem; border-radius: 50%; margin-inline-end: .4rem; background: currentColor; vertical-align: .07em; }
+  .media-status[data-status="live"] { color: var(--color-live); }
+  .media-status[data-status="scheduled"] { color: var(--color-stale); }
+  .detail-panels > :global(.observatory-media) { grid-area: media; }
+  .detail-panels > :global(.detail-conditions) { grid-area: weather; }
+  .detail-panels > :global(.feeds-panel) { grid-area: stream; }
+  .detail-panels > :global(:is(.detail-conditions, .feeds-panel)) { min-inline-size: 0; background: var(--detail-panel); border: var(--border-thin); border-radius: .65rem; padding: .75rem clamp(.75rem, 1.6vw, 1.2rem); }
+  .detail-history { border-block-start: var(--border-thin); margin-block-start: 1.25rem; padding-block: .85rem; }
+  .detail-description { margin: .4rem 0 0; color: var(--color-text-secondary); }
+  .detail-footer { border-block-start: var(--border-thin); padding-block-start: .8rem; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; font-size: .8rem; }
   .detail-error { max-inline-size: 48rem; padding: clamp(1.5rem, 4vw, 3rem); border: var(--border-thin); background: var(--color-surface); border-radius: var(--radius-panel); }
-  .detail-error > p:not(.eyebrow) { color: var(--color-text-secondary); font-size: 1.125rem; line-height: 1.8; margin-block-end: 2rem; }
-  .detail-return { border-block-start: var(--border-thin); margin-block-start: 3rem; padding-block-start: 2rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; }
-  @media (max-width: 58rem) { .detail-introduction, .detail-panels { grid-template-columns: minmax(0, 1fr); } }
-  .media-favorite { display: flex; align-items: center; gap: .6rem; min-inline-size: 0; }
-  .media-favorite p { margin: 0; font-size: .85rem; color: var(--color-text-secondary); }
-  .media-favorite p:empty { display: none; }
-  .page-help { margin-block-start: 2rem; font-size: .75rem; color: var(--color-text-secondary); }
-  .detail-banner { position: relative; isolation: isolate; }
-  .detail-banner::before { content: ''; position: absolute; z-index: -1; pointer-events: none; inset-block-start: calc(-1 * clamp(2rem, 5vw, 4.5rem)); inset-block-end: 0; inset-inline-start: 50%; inline-size: 100vw; transform: translateX(-50%); background: linear-gradient(180deg, color-mix(in srgb, var(--color-bg) 50%, transparent), color-mix(in srgb, var(--color-bg) 50%, transparent)); }
+  .detail-actions { display: flex; flex-wrap: wrap; gap: 1rem; }
+  @media (min-width: 54rem) {
+    .detail-panels { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "heading ." "media weather" "media stream"; }
+  }
 </style>

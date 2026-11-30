@@ -2,69 +2,69 @@
 import { Image } from 'astro:assets';
 import placeholder from '../assets/observatory-placeholder.webp';
 import FavoriteControl from './FavoriteControl.astro';
-import ConditionsSummary from './ConditionsSummary.astro';
+import CardWeather from './CardWeather.astro';
+import {countryFlag,sourceDescription,cardIdentity} from '../lib/card-presentation';
 import type { CatalogueObservatory } from '../lib/catalogue';
 interface Props { observatory: CatalogueObservatory; favoriteCsrf?:string; favoriteSaved?:boolean; }
 const { observatory, favoriteCsrf, favoriteSaved } = Astro.props;
-const { name, slug, location, preview } = observatory;
-const countryFlags: Record<string,string> = {"United States": "us", "France": "fr", "Spain": "es", "India": "in", "Japan": "jp", "Chile": "cl", "Australia": "au", "South Africa": "za", "Finland": "fi", "Canada": "ca"};
-const flag = countryFlags[observatory.country];
+const { slug, location, preview } = observatory;
+const name=observatory.displayName ?? observatory.name;
+const flag=countryFlag(observatory.country);
+const identity=cardIdentity(observatory.name);
+const displayLocation=observatory.locationDetail ?? (location!==observatory.country?location:identity.location);
+const sources=observatory.sourceSummaries??[];
+const sourceTypes=observatory.cameraLabel ?? sourceDescription(sources);
+const providers=[...new Set(sources.filter(source=>source.type==='video').map(source=>source.provider))];
+
 ---
 <article class="observatory-card" data-observatory-id={observatory.id} aria-label={name}>
   <div class="card-preview">
-    <Image class="preview-fallback" src={placeholder} alt="" widths={[360, 640]} sizes="(max-width: 42rem) 100vw, 33vw" loading="lazy" /><span class="preview-placeholder" aria-hidden={preview ? true : undefined}>{preview ? '' : 'Preview unavailable'}</span>
-    {preview && <img class="preview-photo" data-preview-photo src={preview.src} alt={preview.alt} width={preview.width} height={preview.height} loading="lazy" decoding="async" />}
+    <Image class="preview-fallback" src={placeholder} alt="" widths={[360, 640]} sizes="(max-width: 42rem) 100vw, 33vw" loading="lazy" />
+    {preview && <>
+      <img class="preview-photo" data-preview-photo style={preview.fit ? `object-fit: ${preview.fit}; background: #101b2b` : undefined} src={preview.src} alt={preview.alt} width={preview.width} height={preview.height} loading="lazy" decoding="async" />
+      {preview.credit && preview.sourceUrl && <div class="preview-credit">
+        <a href={preview.sourceUrl}>{preview.credit}</a>{preview.licenseUrl && <> · <a href={preview.licenseUrl}>License</a></>}
+      </div>}
+    </>}
+    <div class="stream-statuses" data-stream-summary><span class="stream-badge" data-status="unknown" title="The API has not confirmed the current broadcast state.">Status unknown</span></div>
     <div class="favorite-placeholder"><FavoriteControl compact id={observatory.id} name={name} csrf={favoriteCsrf} saved={favoriteSaved} returnTo={favoriteCsrf?'/account#favorites':'/#observatories'} /></div>
   </div>
   <div class="card-content">
     <div class="card-heading-row">
-    <p class="card-eyebrow">{observatory.country}{flag && <img class="country-flag" src={`/images/flags/${flag}.svg`} alt="" width="24" height="16" loading="lazy" />}</p>
-  <span class="cloud-cover" data-cloud-cover hidden={observatory.enrichment?.data?.cloudCoverPercent == null} tabindex="0" title="Cloud cover" aria-label="Cloud cover">
-    <span data-condition-field="cloudCoverPercent">{observatory.enrichment?.data?.cloudCoverPercent == null ? 'Unknown' : `${observatory.enrichment.data.cloudCoverPercent} %`}</span>
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.5 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5-1A5 5 0 1 1 18 18Z" /></svg>
-  </span>
+     <p class="card-eyebrow">{flag && <img class="country-flag" src={`/images/flags/${flag}.svg`} alt="" width="24" height="16" loading="lazy"/>} {observatory.country}{displayLocation&&` · ${displayLocation}`}</p>
+     <span class="source-provider" data-source-provider>{providers.includes('YouTube')&&<svg width="14" height="12" viewBox="0 0 24 18" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1" y="1" width="22" height="16" rx="5"/><path d="m10 5 6 4-6 4Z"/></svg>}{providers.join(' · ')||'Sources'}</span>
     </div>
-    <h3><a href={`/observatories/${slug}/`}>{name}</a></h3>
-    {location && location !== observatory.country && <p class="location">{location}</p>}
-    <section class="live-availability" aria-label="Live availability">
-      <div class="stream-statuses" data-stream-summary><span class="stream-badge">Unknown</span></div>
-    </section>
-    <ConditionsSummary conditions={observatory.enrichment} snapshot />
+    <h3><a href={`/observatories/${slug}/`} aria-label={name}>{observatory.displayName ?? identity.name}</a></h3>
+    <p class="source-types">{sourceTypes||'Sources not yet listed'}</p>
+    <CardWeather conditions={observatory.enrichment}/>
   </div>
 </article>
 <style>
-  .observatory-card { min-inline-size: 0; border: var(--border-thin); border-radius: var(--radius-panel); background: var(--color-surface); overflow-wrap: anywhere; }
-  .card-preview { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); position: relative; aspect-ratio: 3 / 2; border-radius: var(--radius-panel) var(--radius-panel) 0 0; overflow: hidden; background: radial-gradient(ellipse at 50% 100%, var(--color-surface-alt), var(--color-bg)); }
-  .preview-placeholder, img { grid-area: 1 / 1; }
-  .preview-fallback { z-index: 0; object-position: center bottom; }
-  .preview-photo { z-index: 1; }
-  .preview-placeholder { z-index: 2; align-self: end; justify-self: start; background: var(--color-backdrop); font-size: .75rem;  padding: .35rem .75rem; color: var(--color-text-secondary); text-align: center; }
-  img { inline-size: 100%; block-size: 100%; min-block-size: 0; min-inline-size: 0; object-fit: cover; }
-  .favorite-placeholder { position: absolute; inset-block-start: 1.25rem; inset-inline-end: 1.25rem; padding: 0; z-index: 3; text-align: center; font-size: .85rem; }
-  .favorite-label { display: block; }
-  .card-content { padding: clamp(1.25rem, 1.8vw, 2rem); }
-  .card-heading-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: center; margin-block-end: 1.25rem; }
-  .cloud-cover { position: static; display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; font-size: .85rem; color: var(--color-text-secondary); cursor: help; }
-  .cloud-cover[hidden] { display: none; }
-  .country-flag { display: inline-block; inline-size: 1.4rem; block-size: auto; margin-inline-start: .5rem; vertical-align: -.05em; border-radius: 2px; }
-  .card-eyebrow { color: var(--color-accent); text-transform: uppercase; letter-spacing: .1em; font-size: 1.05rem; margin: 0; }
-  h3 a { color: var(--color-text-primary); text-decoration: none; }
-  h3 a:hover { text-decoration: underline; }
-  h3 { margin-block: 0 .5rem; font-size: clamp(1.75rem, 2.9vw, 2.6rem); line-height: 1.2; }
-  .location { color: var(--color-text-secondary); margin-block: .5rem 1rem; font-size: 1.15rem; }
-  .live-availability { position: relative; margin-block: 1.25rem .5rem; }
-  .availability-label { margin: 0 0 .65rem; color: var(--color-text-secondary); font-size: .85rem; }
-  .stream-statuses { display: flex; flex-wrap: wrap; align-items: start; gap: .5rem; }
-  .stream-statuses :global(.stream-badge) { display: inline-block; border: var(--border-thin); border-radius: 2rem; padding: .25rem .7rem; color: var(--color-text-secondary); font-size: .85rem; }
-  .stream-statuses :global(.source-status-row) { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; font-size: .85rem; color: var(--color-text-secondary); }
-  .stream-statuses :global(.stream-check-icon) { display: inline-grid; place-items: center; inline-size: 1.6rem; min-block-size: 1.6rem; color: var(--color-accent); }
-  .stream-statuses :global(summary) { cursor: pointer; list-style: none; }
-  .stream-statuses :global(summary::-webkit-details-marker) { display: none; }
-  .stream-statuses :global(summary:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 3px; }
-  .stream-statuses :global([data-status="live"]) { color: var(--color-accent); border-color: currentColor; }
-
-
-  .stream-statuses :global(.stream-info) { position: absolute; z-index: 5; inset-inline: 0; inset-block-start: 100%; box-shadow: 0 .5rem 1.5rem #0005; margin: .6rem 0 .2rem; padding: .75rem; border: var(--border-thin); border-radius: .5rem; background: var(--color-bg); font-size: .8rem; color: var(--color-text-secondary); }
+ .observatory-card { min-inline-size: 0; border: var(--border-thin); border-radius: var(--radius-panel); background: var(--color-card-surface); overflow-wrap: anywhere; }
+ .card-preview { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); position: relative; aspect-ratio: 2.15; border-radius: var(--radius-panel) var(--radius-panel) 0 0; overflow: hidden; background: var(--color-surface-alt); }
+ img { grid-area: 1 / 1; }
+ img { inline-size: 100%; block-size: 100%; min-block-size: 0; object-fit: cover; }
+ .preview-fallback { object-position: center 65%; }
+ .preview-photo { z-index: 1; }
+ .preview-credit { position: absolute; z-index: 2; inset-block-end: .5rem; inset-inline-start: .5rem; padding: .2rem .45rem; border-radius: .25rem; background: #192638ee; color: #fff; font-size: .75rem; }
+ .preview-credit a { color: inherit; }
+ .preview-photo[hidden] + .preview-credit { display: none; }
+ .favorite-placeholder { position: absolute; inset-block-start: .9rem; inset-inline-end: .9rem; z-index: 3; }
+ .card-content { padding: 1rem; }
+ .card-heading-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; margin-block-end: .75rem; }
+ .card-eyebrow { margin: 0; color: var(--color-accent); text-transform: uppercase; font-size: .65rem; font-weight: 600; }
+ .country-flag { display: inline-block; inline-size: 1.25rem; block-size: .85rem; object-fit: contain; vertical-align: -.15em; margin-inline-end: .25rem; border-radius: .1rem; }
+ .source-provider { display: inline-flex; align-items: center; gap: .4rem; color: var(--color-text-secondary); font-size: .7rem; white-space: nowrap; }
+ h3 { font: 600 1.15rem/1.35 var(--font-body, system-ui, sans-serif); margin: 0 0 .6rem; }
+ h3 a { color: var(--color-text-primary); text-decoration: none; }
+ h3 a:hover { text-decoration: underline; }
+ h3 a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: .2rem; }
+ .source-types { font-size: .8rem; color: var(--color-text-secondary); margin: 0; }
+ .stream-statuses { position: absolute; z-index: 3; inset-block-start: 1rem; inset-inline-start: 1rem; max-inline-size: calc(100% - 5rem); }
+ .stream-badge { display: inline-flex; align-items: center; gap: .5rem; border: 1px solid currentColor; border-radius: 2rem; padding: .4rem .85rem; background: #192638ee; color: #b3bac7; font-size: .8rem; font-weight: 600; }
+ .stream-badge::before { content: ''; inline-size: .55rem; block-size: .55rem; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+ .stream-badge[data-status="live"] { color: #9dd9ae; }
+ .stream-badge[data-status="scheduled"] { color: #dfc479; }
 </style>
 
 <script>

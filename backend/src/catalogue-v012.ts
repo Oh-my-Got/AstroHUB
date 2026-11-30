@@ -64,32 +64,6 @@ export const catalogueV012 = [
     ]
   },
   {
-    "slug": "teide",
-    "name": "Teide Observatory",
-    "country": "Spain",
-    "latitude": 28.3011,
-    "longitude": -16.5106,
-    "description": "An observatory at Izana on Tenerife, with facilities for solar and night-time astronomy.",
-    "officialUrl": "https://www.iac.es/en/observatorios-de-canarias/teide-observatory",
-    "provenance": {
-      "coordinateSource": "https://iac.es/es/observatorios-de-canarias/observatorio-del-teide",
-      "coordinateNote": "IAC site coordinates: 28 18 04 N, 16 30 38 W.",
-      "reviewedAt": "2026-10-13",
-      "textPolicy": "Original AstroHUB summary; factual reference linked.",
-      "mediaPolicy": "Link only; no copied, cached or hotlinked media. Provider retains rights."
-    },
-    "feeds": [
-      {
-        "title": "Teide all-sky and site cameras",
-        "provider": "Las Cumbres Observatory",
-        "type": "external",
-        "sourceUrl": "https://lco.global/camera/tfn/",
-        "embedRef": null,
-        "provenanceUrl": "https://lco.global/observatory/sites/"
-      }
-    ]
-  },
-  {
     "slug": "la-silla",
     "name": "La Silla Observatory",
     "country": "Chile",
@@ -120,58 +94,6 @@ export const catalogueV012 = [
         "sourceUrl": "https://allsky-dk154.asu.cas.cz/",
         "embedRef": null,
         "provenanceUrl": "https://www.eso.org/public/outreach/webcams/"
-      }
-    ]
-  },
-  {
-    "slug": "sutherland",
-    "name": "SAAO Sutherland Observatory",
-    "country": "South Africa",
-    "latitude": -32.3794,
-    "longitude": 20.8107,
-    "description": "The South African Astronomical Observatory observing site near Sutherland in the Karoo.",
-    "officialUrl": "https://www.saao.ac.za/astronomers/sutherland/",
-    "provenance": {
-      "coordinateSource": "https://www.saao.ac.za/astronomers/sutherland/",
-      "coordinateNote": "Representative 1.0-m telescope: 32 22 46 S, 20 48 38.5 E.",
-      "reviewedAt": "2026-10-13",
-      "textPolicy": "Original AstroHUB summary; factual reference linked.",
-      "mediaPolicy": "Link only; no copied, cached or hotlinked media. Provider retains rights."
-    },
-    "feeds": [
-      {
-        "title": "Sutherland telescope cameras",
-        "provider": "SAAO",
-        "type": "external",
-        "sourceUrl": "https://www.saao.ac.za/explore/media/saao-live/",
-        "embedRef": null,
-        "provenanceUrl": "https://www.saao.ac.za/explore/media/saao-live/"
-      }
-    ]
-  },
-  {
-    "slug": "siding-spring",
-    "name": "Siding Spring Observatory",
-    "country": "Australia",
-    "latitude": -31.2733,
-    "longitude": 149.071,
-    "description": "An astronomical observing site near Coonabarabran in New South Wales, hosting optical and infrared telescopes.",
-    "officialUrl": "https://lco.global/observatory/sites/siding-spring/",
-    "provenance": {
-      "coordinateSource": "https://lco.global/observatory/sites/",
-      "coordinateNote": "Representative LCO telescope node; rounded decimal conversion of published site coordinates. Not a boundary or visitor entrance.",
-      "reviewedAt": "2026-10-13",
-      "textPolicy": "Original AstroHUB summary; factual reference linked.",
-      "mediaPolicy": "Link only; no copied, cached or hotlinked media. Provider retains rights."
-    },
-    "feeds": [
-      {
-        "title": "Siding Spring Observatory all-sky and site cameras",
-        "provider": "Las Cumbres Observatory",
-        "type": "external",
-        "sourceUrl": "https://lco.global/camera/coj/",
-        "embedRef": null,
-        "provenanceUrl": "https://lco.global/observatory/sites/"
       }
     ]
   },

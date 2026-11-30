@@ -1,0 +1,53 @@
+---
+import {effectiveConditions,type Conditions} from '../lib/conditions';
+import {cloudLabel,unitValue,weatherFreshness} from '../lib/card-presentation';
+import {formatDateTime,formatWeatherTime,formatWeatherDate} from '../lib/date-time';
+interface Props {conditions:Conditions|null;}
+const conditions=Astro.props.conditions?effectiveConditions(Astro.props.conditions):null;
+const data=conditions?.data;
+---
+<div class="conditions-summary card-weather" data-card-weather data-conditions-state={conditions?.state??'unknown'}>
+ <div class="weather-overview">
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.5 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5-1A5 5 0 1 1 18 18Z" /></svg>
+  <div class="weather-headline"><strong><span data-cloud-label>{cloudLabel(data?.cloudCoverPercent)}</span><span data-cloud-percentage>{data?.cloudCoverPercent==null?'':` · ${unitValue(data.cloudCoverPercent,'%')}`}</span></strong><p data-condition-status>{weatherFreshness(conditions)}</p></div>
+  <strong class="temperature" data-condition-field="temperatureC">{unitValue(data?.temperatureC,'°C')}</strong>
+ </div>
+ <details class="weather-details">
+  <summary>Weather details</summary>
+  <dl class="weather-metrics">
+   <div><dt><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11Z"/><path d="M9 14a3 3 0 0 0 3 3"/></svg> Humidity</dt><dd data-condition-field="humidityPercent">{unitValue(data?.humidityPercent,'%')}</dd></div>
+   <div><dt><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 7h13a3 3 0 1 0-3-3M2 12h17a3 3 0 1 1-3 3M2 17h6a3 3 0 1 1-3 3"/></svg> Wind speed</dt><dd data-condition-field="windSpeedKmh">{unitValue(data?.windSpeedKmh,'km/h')}</dd></div>
+  </dl>
+  <section class="data-freshness" aria-label="Weather data freshness">
+   <h4>Data freshness <span title="Weather model time, retrieval time and cache expiry. Times are shown in Riga." aria-label="Times are shown in Riga">ⓘ</span></h4>
+   <dl>{[['observedAt','Modelled for',data?.observedAt],['fetchedAt','Retrieved at',conditions?.fetchedAt],['expiresAt','Fresh until',conditions?.expiresAt]].map(([key,label,value])=><div><dt>{label}</dt><dd><time data-condition-time={key} datetime={value??undefined} title={formatDateTime(value)}>{formatWeatherTime(value,conditions?.fetchedAt)}</time></dd></div>)}</dl>
+   <p class="freshness-date" data-weather-date>{conditions?.fetchedAt?`${formatWeatherDate(conditions.fetchedAt)} · Riga time`:'Riga time'}</p>
+  </section>
+ </details>
+</div>
+<style>
+ .card-weather { margin-block-start: 1.25rem; font-size: .85rem; }
+ .weather-overview { display: flex; align-items: center; gap: .6rem; border-block: var(--border-thin); padding-block: 1rem; }
+ .weather-overview > svg { flex: 0 0 1.4rem; color: var(--color-text-secondary); }
+ .weather-headline { flex: 1; min-inline-size: 0; }
+ .weather-headline strong { font-size: .9rem; }
+ [data-condition-status] { margin: .25rem 0 0; color: var(--color-text-secondary); font-size: .75rem; }
+ .temperature { font-size: 1.1rem; white-space: nowrap; }
+ summary { cursor: pointer; color: var(--color-accent); padding-block: 1rem; display: flex; align-items: center; gap: .6rem; list-style: none; }
+ summary::-webkit-details-marker { display: none; }
+ summary::before { content: '›'; transform: rotate(0); }
+ details[open] > summary::before { transform: rotate(90deg); }
+ summary::after { content: '+'; margin-inline-start: auto; }
+ details[open] > summary::after { content: '−'; }
+ summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: .2rem; }
+ dl { margin: 0; }
+ dl > div { display: flex; justify-content: space-between; gap: 1rem; margin-block: .6rem; }
+ dt { display: flex; align-items: center; gap: .5rem; color: var(--color-text-secondary); }
+ dd { margin: 0; text-align: end; }
+ .weather-metrics dd { font-weight: 600; }
+ .data-freshness { border-block-start: var(--border-thin); margin-block-start: 1.25rem; padding-block-start: 1rem; font-size: .7rem; }
+ h4 { margin: 0 0 .75rem; color: var(--color-text-secondary); font-size: inherit; }
+ h4 span { color: var(--color-accent); }
+ time { overflow-wrap: anywhere; }
+ .freshness-date { margin: .75rem 0 0; color: var(--color-text-secondary); }
+</style>

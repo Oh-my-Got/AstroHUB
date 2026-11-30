@@ -45,9 +45,21 @@ try {
  assert.ok((await p.locator('#account').textContent()).includes(email));
  await p.reload();assert.ok((await p.locator('#account').textContent()).includes(email));
  await database.sessionLineage.updateMany({where:{userId:users[0]},data:{authenticatedAt:new Date(0)}});
- await p.reload();await p.locator('#reauth-password').fill(password);
- await p.getByRole('button',{name:'Confirm with password',exact:true}).click();
- await p.waitForSelector('#reauth-password',{state:'detached'});console.log('Reauthentication passed');
+ await p.reload();
+ const connection=p.locator('details.connect-google');
+ assert.equal(await connection.getAttribute('open'),null);
+ const closedHeight=(await p.locator('.identity-card').boundingBox()).height;
+ await connection.locator('summary').click();
+ assert.equal(await p.locator('#link-password').getAttribute('autocomplete'),'current-password');
+ assert.equal((await p.locator('.identity-card').boundingBox()).height,closedHeight);
+ await p.locator('#link-password').fill('wrong-current-password');
+ const failedLink=p.waitForResponse(res=>res.request().method()==='POST');
+ await p.getByRole('button',{name:'Confirm and connect',exact:true}).click();
+ assert.equal((await failedLink).status(),401);
+ assert.equal(await p.locator('#link-password').getAttribute('aria-describedby'),'link-password-error');
+ assert.equal(await p.locator('#link-password').inputValue(),'');
+ assert.match(await p.locator('#link-password-error').textContent(),/Incorrect password/);
+ assert.equal(await p.locator('#auth-error').count(),0);
  let cookies=await c.cookies();assert.ok(cookies.find(x=>x.name==='astro_session').httpOnly);
  assert.ok(!await p.content().then(s=>s.includes(cookies.find(x=>x.name==='astro_session').value)));
  const csrf=await p.locator('input[name=csrf]').first().inputValue();
@@ -95,7 +107,10 @@ try {
  await c.addCookies([{name:'astro_session',value:confirmed.token,url:origin,httpOnly:true,sameSite:'Lax'}]);
  await p.reload();assert.equal(await p.locator('#new-password').count(),1);
  await p.locator('#new-password').fill(password);await p.locator('#new-confirm').fill(password);
- await p.getByRole('button',{name:'Set password',exact:true}).click();await p.waitForSelector('text=Password: available');
+ await p.getByRole('button',{name:'Set password',exact:true}).click();
+ await p.locator('.method-status').filter({hasText:'Enabled'}).waitFor();
+ assert.match(await p.locator('.method-status').filter({hasText:'Connected'}).textContent(),/Connected/);
+ assert.equal(await p.locator('.connect-google').count(),0);
  assert.equal(await p.locator('#new-password').count(),0);
  // Stale session cannot retain personal HTML.
  await database.sessionLineage.updateMany({where:{userId:gu.id},data:{revokedAt:new Date()}});

@@ -2,6 +2,8 @@
 
 Статус: валидированные решения. Назначение: самодостаточные инструкции Codex для реализации `/`. Требования MUST/«обязательно» являются инвариантами. Примеры имён данных и интерфейсов не фиксируют конкретные backend endpoints или библиотеку карты.
 
+Approved editorial amendment (2026-11-27, ADR-037): apply the shared static editorial registry to normalized public rows before rendering/serializing the shared dataset. Keep the database name intact; optional displayName, locationDetail and cameraLabel supply existing card/map presentation. The same projection is used by account favourites. Explicit editorial names bypass legacy compact-name shortening. Review metadata and full editorial descriptions do not enter the map snapshot. PostgreSQL still owns catalogue membership and functional fields. See [editorial contract](EDITORIAL_CONTENT.md).
+
 ## 1. Документ и маршруты
 
 Главная `/` — один полностью prerendered semantic Astro HTML-документ. Смысловой контент всех секций присутствует в первоначальном HTML; скролл не создаёт секции и карточки.
@@ -75,7 +77,8 @@ type Observatory = {
   country: string;
   latitude: number | null;
   longitude: number | null;
-  preview: { src: string; alt: string; width?: number; height?: number } | null;
+  preview: { src: string; alt: string; width?: number; height?: number; credit?: string; sourceUrl?: string; licenseUrl?: string } | null;
+  cameraLabel?: string;
   knownFeedTypes: string[];
   enrichment: CachedEnrichment | null;
 };
@@ -114,7 +117,7 @@ session + aggregate favourite IDs → shared personal state → heart controls
 heart action → authenticated mutation → optimistic update → commit/rollback
 ```
 
-При приближении к gallery выполнить один aggregate request текущего cached state всех обсерваторий каталога. Повторные intersection events и одновременные consumers не должны создавать дублирующие запросы. Дедупликация относится к одному page lifecycle; retry после ошибки — отдельная управляемая операция, не per-card loop.
+При приближении к gallery выполнить один aggregate request текущего cached state всех обсерваторий каталога. Повторные intersection events и одновременные consumers не должны создавать дублирующие запросы. Одновременные consumers используют общий запрос. После первой загрузки статусы обновляются одним aggregate cache-only read раз в минуту в видимой вкладке; при ошибках интервал растёт до 15 минут. Возврат из history cache обновляет статусы сразу. Запросы не выполняются в скрытой вкладке и не создаются отдельно для каждой карточки.
 
 - Запрос читает существующий cache; он сам не запускает N provider API calls, в том числе на cache miss/stale.
 - Обновление provider cache выполняется отдельным backend процессом, независимо от открытия главной.
@@ -134,7 +137,7 @@ heart action → authenticated mutation → optimistic update → commit/rollbac
 - Проверять фактическое разделение bundles: обычный eager import не должен протащить библиотеку карты в initial page resources.
 - SSR markup секции/контейнера/fallback существует до hydration; работоспособная интерактивная карта до JS не требуется.
 - Textual observatory navigation обязательна, prerendered и содержит обычные detail links.
-- Narrow layout: видимый список рядом с картой или под ней.
+- Narrow layout: географический указатель под картой, раскрываемый нативным summary без JavaScript.
 - Wide layout: list toggle/dropdown. Предпочтителен нативный disclosure (`details`/`summary`), пригодный без JavaScript; custom variant обязан иметь рабочую no-JS альтернативу.
 - Не прятать fallback за действием, которое требует успешной загрузки карты.
 - Ошибка hydration, library или tiles оставляет список, gallery и ссылки доступными.
@@ -275,3 +278,19 @@ Anonymous flow:
 - Не терять returnTo/hash/pending context при login/register и не принимать произвольный внешний returnTo.
 - Не скрывать единственную textual navigation за JavaScript-only control.
 - Не добавлять homepage iframe/players, eager map resources или обязательный отдельный `/observatories` route.
+
+### Card presentation update — 2026-11-25
+
+Shared home/favorites cards show one aggregate broadcast badge over the preview, the existing favorite control, a local country flag before its name, concise source characteristics, and compact weather. A curated camera label takes precedence over characteristics inferred from source titles. Curated previews include visible attribution and a license link. Generic camera suffixes and explicitly comma-separated locations are moved out of the compact heading; the full original name remains on detail pages and in the link accessible name. Card metadata and source titles/providers/types arrive in the aggregate catalogue/favorites read; there are no per-card reads. Unsupported or missing status is unknown. Fresh live takes priority, then scheduled; offline requires all supported sources to be freshly confirmed offline. Stale live is not current live; detailed check timestamps remain in the badge tooltip.
+
+Cloud bands: 0–20 clear sky; >20–40 mostly clear; >40–70 partly obscured; >70–100 overcast. Missing cloud cover is unknown. This is a cloud-cover classification, not a claim about overall observing quality. Weather freshness shows Updated N min ago / Updating weather… / Cached data · N min ago / Weather unavailable. Retrieval age and model time stay distinct. Native weather disclosure retains humidity, wind and labelled timestamps with Riga dates, including date boundaries.
+
+### Map presentation update — 2026-11-25
+
+Map controls use a left vertical zoom/world-view group and a right Unlock map / Lock map toggle with a scrolling explanation. Single markers have a 34px visual and clusters 42px, both inside 44px hit targets. Selected markers use an accent fill and ring, synchronized with the selector and panel. Markers have accessible names and open their location popup on activation. The side panel reuses card identity/flag formatting, with country, name, coordinates, detail link and picker, without weather duplication. In the wide layout, the panel matches the map height. The side panel and country index share the translucent background used on the observatory detail page. The country index uses native disclosure with counts.
+
+Use integer raster zoom levels and a single bounded world without horizontal tile repetition. Match the map background to the filtered ocean; the local vector atlas is a fallback only until remote tiles arrive, not a second partially overlapping base map.
+
+## Preview credit amendment (2026-11-30)
+
+Curated preview JSON requires HTTPS image/source URLs and descriptive alt text. Author credit and license URL are optional; supplied values remain validated. Render a corner credit only when an author/credit is supplied, and render a license link only when supplied. No generic corner label is shown on missing/failed images. Explicit `fit: contain` preserves photographs whose source terms prohibit cropping. Source selection and provenance: [catalogue previews](CATALOGUE_PREVIEWS.md).

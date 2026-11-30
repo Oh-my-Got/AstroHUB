@@ -1,0 +1,7 @@
+{
+  "displayName": "Lyngen North Aurora Camera",
+  "locationDetail": "Spåkenes, Troms",
+  "cameraLabel": "Fjord-facing aurora camera with all-sky inset",
+  "streamDescription": "The main camera looks across Lyngenfjord towards the Lyngen Alps, with a circular all-sky view offering a wider perspective on auroral activity.",
+  "description": "Lyngen North combines aurora observation with automated lighting control. Its all-sky system monitors for displays beyond the main camera's view, using a custom detector developed, according to the operator, from more than 40,000 night-sky images. When aurora is detected, the system can send SMS alerts and dim exterior lighting, reducing artificial light during observations."
+}

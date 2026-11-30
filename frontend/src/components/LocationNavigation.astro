@@ -12,23 +12,29 @@ const groups = [...countries].sort(([a],[b]) => a.localeCompare(b, 'en'));
 ---
 <div class="location-navigation">
   <details>
-    <summary>Observatory locations ({groups.length})</summary>
+    <summary><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>Browse by country<small>{groups.length} countries · {observatories.length} observatories</small></span></summary>
     {groups.length ? <div class="country-groups">{groups.map(([country, sites]) => <section class="country-group" aria-label={country}>
-      <h3>{country}</h3>
-      <ul>{sites.map(observatory => <li><a href={`/observatories/${observatory.slug}/`}>{observatory.name}</a></li>)}</ul>
+      <h3>{country} <span>({sites.length})</span></h3>
+      <ul>{sites.map(observatory => <li><a href={`/observatories/${observatory.slug}/`}>{observatory.displayName ?? observatory.name}</a></li>)}</ul>
     </section>)}</div> : <p>No public observatories are listed yet.</p>}
   </details>
 </div>
 <style>
-  .location-navigation { border-block-start: var(--border-thin); padding-block: 1.5rem; }
-  summary { cursor: pointer; font-weight: bold; padding-block: .5rem; }
-  summary:focus-visible { outline: 3px solid var(--color-focus); }
-  .country-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; margin-block-start: 1rem; align-items: stretch; }
-  .country-group { min-inline-size: 0; padding: 1.25rem; border: var(--border-thin); border-radius: var(--radius-panel); background: var(--color-surface); }
-  h3 { margin: 0 0 .75rem; color: var(--color-text-secondary); font-size: 1rem; }
-  ul { list-style: none; margin: 0; padding: 0; }
-  li + li { margin-block-start: .75rem; }
-  a { text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  @media (min-width: 48rem) { .country-groups { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); align-items: stretch; } .country-group ul { display: grid; gap: .65rem; } .country-group li + li { margin: 0; } .country-group li a { display: block; } }
+ /* One shared index surface; country groups are separated only by rules. */
+ .location-navigation { border-radius: 1rem; padding: 1.25rem; background: var(--color-editorial-surface); }
+ summary { display: flex; align-items: center; gap: .75rem; cursor: pointer; font-size: 1.1rem; font-weight: 600; list-style: none; min-block-size: 44px; }
+ summary::-webkit-details-marker { display: none; }
+ summary > svg { color: var(--color-accent); flex-shrink: 0; }
+ summary::after { content: '⌄'; margin-inline-start: auto; color: var(--color-accent); }
+ details[open] > summary::after { content: '⌃'; }
+ summary small { display: block; color: var(--color-text-secondary); font-size: .75rem; font-weight: 400; margin-block-start: .25rem; }
+ summary:focus-visible, a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: .25rem; }
+ .country-groups { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: 1.5rem 2rem; margin-block-start: 1.25rem; padding-block-start: 1.5rem; border-block-start: var(--border-thin); align-items: start; }
+ .country-group { min-inline-size: 0; border-block-end: var(--border-thin); padding-block-end: 1rem; }
+ h3 { margin: 0 0 .6rem; color: var(--color-text-secondary); font: 600 .9rem/1.5 var(--font-body,system-ui,sans-serif); }
+ h3 span { margin-inline-start: .3rem; font-size: .75rem; font-weight: 400; }
+ ul { list-style: none; margin: 0; padding: 0; }
+ li + li { margin-block-start: .4rem; }
+ a { display: block; text-decoration: none; font-size: .9rem; overflow-wrap: anywhere; padding-block: .25rem; }
+ a:hover { text-decoration: underline; }
 </style>

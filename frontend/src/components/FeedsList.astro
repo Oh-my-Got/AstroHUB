@@ -1,44 +1,43 @@
 ---
+import DetailPanelHeading from './DetailPanelHeading.astro';
+import DetailInfo from './DetailInfo.astro';
 import type { Feed } from '../lib/observatories';
-interface Props { feeds: Feed[]; slug:string; }
-const { feeds,slug } = Astro.props;
-const types = { video: 'Video', image: 'Image', external: 'External source' };
+interface Props { feeds: Feed[]; slug: string; primary?: Feed; description?: string; }
+const { feeds, slug, primary, description } = Astro.props;
+const videos = feeds.filter(feed => feed.type === 'video' && feed.provider === 'YouTube');
+const statusFeeds = primary ? [primary, ...videos.filter(feed => feed.id !== primary.id)] : videos;
+const otherSources = feeds.filter(feed => feed.id !== primary?.id);
 ---
-<section class="feeds-panel" aria-labelledby="feeds-heading" data-streams-slug={slug}>
-  <h2 id="feeds-heading">From the observatory</h2>
-  {feeds.length ? (
-    <ul>
-      {feeds.map(feed => (
-        <li data-feed-id={feed.id}>
-          <h3>{feed.title}</h3>
-          <p>{feed.provider} · {types[feed.type]}</p>
-          <p data-stream-status>Status unknown.</p>
-          <a href={feed.sourceUrl}>Open source: {feed.title}</a>
-        </li>
-      ))}
+<section class="feeds-panel" aria-labelledby="feeds-heading" data-streams-slug={videos.length ? slug : undefined}>
+  <DetailPanelHeading id="feeds-heading" title="About this stream" refreshLabel="Update feed status" kind="stream" />
+  {description && <p>{description}</p>}
+  {otherSources.length ? (
+    <ul class="source-links">
+      {otherSources.map(feed => <li>
+        <a href={feed.sourceUrl}>{feed.type === 'external' && feed.title === 'Camera information and current link' ? 'Official camera information' : `Open source: ${feed.title}`} <span aria-hidden="true">↗</span></a>
+      </li>)}
     </ul>
-  ) : <p>No observation sources have been added yet.</p>}
-<p data-stream-notice role="status"></p><button data-stream-retry type="button" hidden aria-label="Update feed status" title="Update feed status">↺</button>
-  <noscript><p>Enable JavaScript to check feed status. Source links remain available.</p></noscript>
+  ) : !primary && <p>No observation sources have been added yet.</p>}
+  {statusFeeds.length > 0 && <DetailInfo label="Stream status details">
+    <p slot="notice" class="detail-refresh-notice" data-stream-notice role="status"></p>
+    <ul class="stream-statuses">
+      {statusFeeds.map(feed => <li data-feed-id={feed.id}>
+        {statusFeeds.length > 1 && <strong>{feed.title}</strong>}
+        <span data-stream-status>Status unknown.</span>
+      </li>)}
+    </ul>
+  </DetailInfo>}
+  {videos.length > 0 && <noscript><p>Enable JavaScript to check feed status.</p></noscript>}
 </section>
-
 <script>
- import {mountDetailStreams} from '../lib/streams-controller';
- document.querySelectorAll<HTMLElement>('[data-streams-slug]').forEach(mountDetailStreams);
+  import { mountDetailStreams } from '../lib/streams-controller';
+  document.querySelectorAll<HTMLElement>('[data-streams-slug]').forEach(mountDetailStreams);
 </script>
 <style>
-  .feeds-panel { position: relative; background: var(--color-surface); border: var(--border-thin); border-radius: var(--radius-panel); padding: clamp(1.25rem, 2vw, 2rem); min-inline-size: 0; }
-  .eyebrow { font-size: .75rem; margin-block: 0 .75rem; }
-  h2 { padding-inline-end: 2.5rem; font-size: 2rem; margin-block: 0 1.5rem; }
-  ul { list-style: none; padding: 0; margin: 0; }
-  li { border-block-start: var(--border-thin); padding-block: 1.25rem; margin: 0; }
-  li + li { margin-block-start: 0; }
-  li:last-child { padding-block-end: 0; }
-  h3 { font-size: 1.4rem; margin-block: 0 .75rem; }
-  li p, noscript p { color: var(--color-text-secondary); font-size: var(--text-small); }
-  li a { font-size: var(--text-small); }
-  button { position: absolute; inset-block-start: clamp(.75rem, 1.5vw, 1.5rem); inset-inline-end: clamp(.75rem, 1.5vw, 1.5rem); display: grid; place-items: center; inline-size: 44px; block-size: 44px; font: inherit; font-size: 1.6rem; min-block-size: 44px; padding: 0; background: var(--color-bg); color: var(--color-accent); border: 1px solid var(--color-accent); border-radius: var(--radius-small); }
-  button:focus-visible { outline: 3px solid var(--color-focus); }
-  button[hidden] { display: none; }
-  [data-stream-notice]:empty { display: none; }
+  p, ul { margin: 0; font-size: var(--text-small); color: var(--color-text-secondary); }
+  ul { list-style: none; padding: 0; }
+  p + ul { margin-block-start: .55rem; }
+  li + li { margin-block-start: .35rem; }
+  .stream-statuses { color: inherit; font-size: inherit; }
+  .stream-statuses strong, .stream-statuses span { display: block; }
 </style>

@@ -1,0 +1,7 @@
+{
+  "displayName": "Fushoushan Farm All-Sky Camera",
+  "locationDetail": "Lishan, Taichung",
+  "cameraLabel": "Rooftop fisheye all-sky camera",
+  "streamDescription": "A circular fisheye view with compass markings allows viewers to watch for meteors and follow changing cloud conditions above Fushoushan Farm.",
+  "description": "Fushoushan Farm was the starting point of Taipei Astronomical Museum's public all-sky livestream service in June 2019. Its camera occupies the roof of a working tea-processing facility, where the museum and farm collaborated on Perseid viewing. As the programme expanded to other sites, Fushoushan imagery was used to test Python-based meteor detection in 2021; the museum later published a fireball image captured there."
+}

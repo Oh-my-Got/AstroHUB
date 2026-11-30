@@ -1,5 +1,10 @@
-<p class="weather-attribution">Weather model data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
+---
+interface Props { inline?: boolean; }
+const { inline = false } = Astro.props;
+---
+<p class:list={['weather-attribution', { inline }]}>Weather model data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
 <style>
   .weather-attribution { margin-block: 2rem 0; padding-block-start: 1rem; border-block-start: var(--border-thin); color: var(--color-text-secondary); font-size: .75rem; }
+  .weather-attribution.inline { margin: 0; padding: 0; border: 0; }
   a { color: inherit; }
 </style>
