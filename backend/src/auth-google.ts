@@ -8,7 +8,7 @@ async function config() {
     {timeout:10,execute:[oidc.enableNonRepudiationChecks]}).catch(error => {configuration=undefined;throw error;});
   return configuration;
 }
-export async function googleAuthorization(state:string, nonce:string, verifier:string, _reauth:boolean) {
+export async function googleAuthorization(state:string, nonce:string, verifier:string) {
   const c=await config();
   return oidc.buildAuthorizationUrl(c,{
     redirect_uri:process.env.FRONTEND_ORIGIN + '/auth/google/callback/',
@@ -17,7 +17,7 @@ export async function googleAuthorization(state:string, nonce:string, verifier:s
     prompt:'select_account',
   }).href;
 }
-export interface GoogleIdentity { sub:string; email?:string; emailVerified:boolean; authTime?:number }
+export interface GoogleIdentity { sub:string; email?:string; emailVerified:boolean }
 export async function exchangeGoogle(url:URL, state:string, nonce:string, verifier:string):Promise<GoogleIdentity> {
   return verifyGoogleCallback(await config(),url,state,nonce,verifier);
 }
@@ -28,5 +28,5 @@ export async function verifyGoogleCallback(configuration:oidc.Configuration,url:
   });
   const claims=tokens.claims();
   if (!claims || typeof claims.sub!=='string' || !claims.sub || claims.sub.length>255) throw new AuthError(400,'invalid_google_response');
-  return {sub:claims.sub,email:typeof claims.email==='string'?claims.email:undefined,emailVerified:claims.email_verified===true,authTime:typeof claims.auth_time==='number'?claims.auth_time:undefined};
+  return {sub:claims.sub,email:typeof claims.email==='string'?claims.email:undefined,emailVerified:claims.email_verified===true};
 }

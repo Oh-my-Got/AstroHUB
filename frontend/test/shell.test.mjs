@@ -128,7 +128,7 @@ try {
   await page.goto(base+'/#observatories'); assert.equal(await page.locator('#observatories').count(),1);
   await page.getByRole('link',{name:'Explore',exact:true}).click(); assert.ok(page.url().endsWith('/#explore'));
   await page.goBack(); assert.ok(page.url().endsWith('/#observatories'));
-  await page.getByRole('link',{name:'Favorites',exact:true}).click(); assert.ok(page.url().endsWith('/account/?returnTo=%2Faccount%23favorites#favorites'));
+  await page.getByRole('link',{name:'Favorites',exact:true}).click(); assert.ok(page.url().endsWith('/account/?returnTo=%2Faccount%2F%23favorites#favorites'));
   await page.waitForLoadState('domcontentloaded');
   await page.locator('#favorites').waitFor({state:'attached'});
   assert.equal(await page.locator('#favorites').count(),1);

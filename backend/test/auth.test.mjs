@@ -27,7 +27,7 @@ test('registration, neutral failures, fixed expiry, reload and idempotent logout
  const email=prefix+'-register@example.test',password='a correct horse battery';
  const result=await passwordAuth('register',{email,password,confirm:password,returnTo:'/account#favorites',observatoryId:'7'},undefined);
  const u=await database.user.findUniqueOrThrow({where:{email}});ids.push(u.id);
- assert.equal(result.returnTo,'/account#favorites');
+ assert.equal(result.returnTo,'/account/#favorites');
  assert.ok(Math.abs(result.expiresAt.getTime()-Date.now()-SESSION_TTL_MS)<5000);
  const current=await readSession(result.token);assert.equal(current.user.email,email);assert.equal(current.pendingFavoriteId,7);
  assert.equal((await database.sessionToken.findUnique({where:{tokenHash:tokenHash(result.token)}})).tokenHash===result.token,false);
@@ -37,7 +37,7 @@ test('registration, neutral failures, fixed expiry, reload and idempotent logout
  const google=await user('google-only');await reject(()=>passwordAuth('login',{email:google.email,password},undefined),'invalid_credentials');
  await revokeSession(result.token);await revokeSession(result.token);assert.equal(await readSession(result.token),null);
  const login=await passwordAuth('login',{email,password,returnTo:'//evil.test'},undefined);
- assert.equal(login.returnTo,'/account');assert.notEqual(login.token,result.token);
+ assert.equal(login.returnTo,'/account/');assert.notEqual(login.token,result.token);
 });
 test('parallel rotation has one successor, keeps expiry and lineage revocation defeats late cookies',async()=>{
  const u=await user('rotate'),s=await session(u);
@@ -118,8 +118,8 @@ test('explicit link supports different emails and rejects another owner or chang
 test('Google confirmation requires the linked sub',async()=>{
  const u=await user('reauth'),s=await session(u);
  await database.sessionLineage.updateMany({where:{userId:u.id},data:{authenticatedAt:new Date(0)}});
- await reject(async()=>finishGoogleFlow(await flow('reauth',s.token),{sub:prefix+'-wrong',emailVerified:true,authTime:Math.floor(Date.now()/1000)},s.token),'reauth_failed');
- const result=await finishGoogleFlow(await flow('reauth',s.token),{sub:u.googleSub,emailVerified:true,authTime:Math.floor(Date.now()/1000)},s.token);
+ await reject(async()=>finishGoogleFlow(await flow('reauth',s.token),{sub:prefix+'-wrong',emailVerified:true},s.token),'reauth_failed');
+ const result=await finishGoogleFlow(await flow('reauth',s.token),{sub:u.googleSub,emailVerified:true},s.token);
  assert.equal((await readSession(result.token)).recent,true);
 });
 
@@ -151,7 +151,7 @@ test('only explicit same-sub Google confirmation authorizes first password, with
  assert.equal((await readSession(login.token)).recent,false);
  const input={password:'a new correct horse battery',confirm:'a new correct horse battery'};
  await reject(()=>setFirstPassword(input,login.token),'recent_auth_required');
- const repeat=await finishGoogleFlow(await flow('login',login.token),{...identity,authTime:Math.floor(Date.now()/1000)},login.token);
+ const repeat=await finishGoogleFlow(await flow('login',login.token),identity,login.token);
  assert.equal((await readSession(repeat.token)).recent,false);
  await reject(async()=>finishGoogleFlow(await flow('reauth',repeat.token),{sub:'wrong-sub',emailVerified:true},repeat.token),'reauth_failed');
  const confirmed=await finishGoogleFlow(await flow('reauth',repeat.token),identity,repeat.token);

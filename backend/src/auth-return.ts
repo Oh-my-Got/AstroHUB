@@ -11,14 +11,14 @@ const fixedTargets = new Set([
 ]);
 
 export function safeReturnTarget(value: unknown): string {
-  if (typeof value !== 'string') return '/account';
-  if (value.length>2048 || !value.startsWith('/') || value.startsWith('//') || /[\\\x00-\x20]/.test(value)) return '/account';
+  if (typeof value !== 'string') return '/account/';
+  if (value.length>2048 || !value.startsWith('/') || value.startsWith('//') || /[\\\x00-\x20]/.test(value)) return '/account/';
   const url=new URL(value,'https://local.invalid');
-  if(url.pathname!==value.split(/[?#]/,1)[0])return '/account';
+  if(url.pathname!==value.split(/[?#]/,1)[0])return '/account/';
   const target=url.pathname+url.hash;
-  if(fixedTargets.has(target))return url.pathname+url.search+url.hash;
+  if(fixedTargets.has(target))return (url.pathname==='/account'?'/account/':url.pathname)+url.search+url.hash;
   const match = /^\/observatories\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(url.pathname);
-  return match && match[1].length <= 100 ? url.pathname+url.search+url.hash : '/account';
+  return match && match[1].length <= 100 ? '/observatories/'+match[1]+'/'+url.search+url.hash : '/account/';
 }
 
 /** This expresses intent only. A later authenticated operation must check the DB. */

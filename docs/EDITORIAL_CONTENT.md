@@ -46,10 +46,6 @@ PostgreSQL retains identities, relationships, functional catalogue fields, visib
 
 Editorial files cannot create routes or change visibility. Missing entries are normal; a new backend observatory works without a frontend rebuild using fallback content. Backend errors remain 404/503, even if a matching editorial file exists. Existing `listed`/direct-route behaviour is outside this change.
 
-## ALMA transfer
-
-`alma.json` contains only the existing public name, database/catalogue description and camera label, plus the previously hardcoded detail location and stream explanation. Text was transferred without research, rewriting or factual verification. It is legacy editorial content, with no fabricated review date or sources. No other production editorial entries are introduced.
-
 ## Adding supplied content
 
 1. Keep raw research dossiers separate. Manually review and edit selected findings into the approved fields.
@@ -68,35 +64,3 @@ The integration test exercises ALMA, fallback routes, shared homepage/favourites
 
 Automated validation cannot confirm research accuracy, source availability, inventory membership or ongoing correspondence between prose and a changing stream. Those remain human review responsibilities. This work does not fix unrelated test expectations or change authentication, favourites, caches, catalogue visibility or SSR deployment decisions.
 
-Verification on 2026-11-27: editorial validation passed; frontend check reported zero errors/warnings/hints; all 17 focused editorial/catalogue/map-data/card-presentation tests passed. The mock-backed production build and browser integration passed, including no-JS layout checks at 320, 390, 768 and 1440 pixels. Before/after ALMA detail screenshots were visually inspected. The existing `test:ssr` fails both before and after this change at line 65 because it expects `24.00° S / 70.00° W` while the current template uses `·`. That unrelated test was left unchanged. No database-backed mutation tests, imports, seeds or migrations were run.
-
-## Implementation file inventory
-
-Created:
-
-- `frontend/src/content/observatories/alma.json`
-- `frontend/src/lib/editorial.ts`
-- `frontend/src/lib/observatory-editorial.ts`
-- `frontend/scripts/validate-editorial.mjs`
-- `frontend/test/editorial.test.mjs`
-- `frontend/test/editorial-integration.test.mjs`
-- `docs/EDITORIAL_CONTENT.md`
-- `docs/editorial-template.json`
-
-Modified (preserving existing unrelated working-tree changes):
-
-- `frontend/package.json`
-- `frontend/src/lib/catalogue.ts`
-- `frontend/src/lib/build-catalogue.ts`
-- `frontend/src/lib/map-data.ts`
-- `frontend/src/components/ObservatoryCard.astro`
-- `frontend/src/components/LocationNavigation.astro`
-- `frontend/src/components/ObservatoryMap.tsx`
-- `frontend/src/pages/account.astro`
-- `frontend/src/pages/observatories/[slug].astro`
-- `docs/ACCOUNT_ARCHITECTURE.md`
-- `docs/HOME_PAGE_ARCHITECTURE.md`
-- `docs/OBSERVATORY_DETAIL_ARCHITECTURE.md`
-- `docs/DECISIONS.md`
-
-Generated build/browser evidence remains under ignored output directories, not editorial source files. No backend file was changed by this implementation.

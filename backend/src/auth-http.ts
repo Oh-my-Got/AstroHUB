@@ -1,3 +1,4 @@
+import { safeReturnTarget } from './auth-return.ts';
 import { listFavorites, changeFavorite } from './favorites.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomToken, validToken, tokenHash, equalToken } from './auth-crypto.ts';
@@ -84,11 +85,11 @@ export async function handleAuth(request:IncomingMessage,response:ServerResponse
     const input=await body(request);
     if(!validToken(jar[browserName]) || !equalToken(input.csrf??'',tokenHash('csrf:'+jar[browserName])))throw new AuthError(403,'csrf_failed');
     if(action==='favorites') {
-      json(response,200,await changeFavorite(token,input.action,input.observatoryId));return true;
+      json(response,200,await changeFavorite(token,input.action,input.observatoryId,input.expectedUserId));return true;
     }
     if(action==='logout') {
       await revokeSession(token);appendCookie(response,sessionName+'='+suffix+'; Max-Age=0');
-      json(response,200,{redirect:'/account'});return true;
+      json(response,200,{redirect:'/account/'});return true;
     }
     if(['login','register','reauth'].includes(action)) {
       const result=await passwordAuth(action,input,token);setSession(response,result);
@@ -103,7 +104,7 @@ export async function handleAuth(request:IncomingMessage,response:ServerResponse
       const intent=input.intent??'login';
       const flow=await startGoogleFlow(intent,input,jar[browserName],token);
       let redirect:string;
-      try {redirect=await googleAuthorization(flow.state,flow.nonce,flow.verifier,intent==='reauth');}
+      try {redirect=await googleAuthorization(flow.state,flow.nonce,flow.verifier);}
       catch {throw new AuthError(503,'google_unavailable');}
       json(response,200,{redirect});return true;
     }
@@ -119,7 +120,8 @@ export async function handleAuth(request:IncomingMessage,response:ServerResponse
 // Auth has already succeeded. A failed save must not turn login into a false failure.
 async function finishPending(token:string,returnTo:string) {
   try {
-    const result=await changeFavorite(token,'pending');
-    return result.missing?'/account/?favoriteError=observatory_unavailable#favorites':returnTo;
+    const session=await readSession(token);
+    const result=await changeFavorite(token,'pending',undefined,String(session?.user.id??''));
+    return result.missing?'/account/?favoriteError=observatory_unavailable#favorites':safeReturnTarget(returnTo);
   } catch {return '/account/?favoriteError=save_failed#favorites';}
 }

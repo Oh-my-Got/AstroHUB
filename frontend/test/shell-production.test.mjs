@@ -10,7 +10,7 @@ const results=[];
 try{
  for(const [width,height] of [[1280,800],[375,812],[320,568],[800,800]]){
   await page.setViewportSize({width,height});
-  for(const [path,status] of [['/',200],['/observatories/',200],['/observatories/paranal/',200],['/observatories/INVALID/',404],['/account/',200],['/test-fixtures/shell/',404]]){
+  for(const [path,status] of [['/',200],['/observatories/',200],['/observatories/cfht/',200],['/observatories/INVALID/',404],['/observatories/paranal/',404],['/account/',200],['/test-fixtures/shell/',404]]){
    const response=await page.goto(base+path);assert.equal(response.status(),status,path);
    if(path.startsWith('/test-fixtures'))continue;
    assert.equal(await page.getByRole('navigation',{name:'Primary navigation',exact:true}).count(),1);
@@ -24,9 +24,9 @@ try{
  }
  await page.goto(base+'/#observatories');
  await page.getByRole('link',{name:'Favorites',exact:true}).click(); await page.locator('#favorites').waitFor();
- assert.ok(page.url().endsWith('/account/?returnTo=%2Faccount%23favorites#favorites'));
+ assert.ok(page.url().endsWith('/account/?returnTo=%2Faccount%2F%23favorites#favorites'));
  await page.goBack();assert.ok(page.url().endsWith('/#observatories'));
- await page.goto(base+'/observatories/paranal/');
+ await page.goto(base+'/observatories/cfht/');
  assert.ok(await page.getByRole('link',{name:/Open source:/}).count());
  assert.equal(await page.locator('iframe,video').count(),0);
  mkdirSync('test-results',{recursive:true});

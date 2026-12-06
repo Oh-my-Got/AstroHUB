@@ -1,6 +1,6 @@
-# Catalogue preview photographs — 2026-11-30
+# Catalogue preview photographs and attribution
 
-20 preview-only updates; ALMA retained. 21 public sources / 30 total sources / 49 feeds remain unchanged. Definitions: `backend/src/catalogue-previews.ts`; maintenance: `node --env-file=.env src/catalogue-preview-command.ts` (dry run), add `--apply` for the targeted transaction. Backup: `test-results/preview-backup-*.json`. No feed identities or editorial JSON were changed.
+Preview definitions are maintained in `backend/src/catalogue-previews.ts`. Review its dry-run plan before intentionally applying changes.
 
 Official site photographs and platform-provided broadcast thumbnails are linked remotely, not presented as current live frames. Source links are retained even when no credit overlay is shown. Commons images retain author and license. Harrow and Fushoushan are contextual area/site photographs, not assertions of camera mounting location. Some public webcam thumbnails include the publisher’s original instrument overlays. Remote image content/availability can change; failed loads retain a clean placeholder without corner text.
 

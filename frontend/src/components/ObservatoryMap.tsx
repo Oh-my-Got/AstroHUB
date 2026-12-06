@@ -26,7 +26,7 @@ export default function ObservatoryMap({datasetId='observatory-catalogue'}:{data
         setChoices(choices);setSelected(choices[0]??null);
         const {createLeafletMap}=await import('../lib/leaflet-map');
         if(disposed||!surface.current)return;
-        controller.current=createLeafletMap(surface.current,sites,()=>{if(!disposed)setTileError(true);},site=>{if(!disposed)setSelected(choices.find(row=>row.id===site.id)??null);});
+        controller.current=createLeafletMap(surface.current,sites,unavailable=>{if(!disposed)setTileError(unavailable);},site=>{if(!disposed)setSelected(choices.find(row=>row.id===site.id)??null);});
         setState('ready');
       }catch{if(!disposed)setState('error');}
     }

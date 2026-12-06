@@ -38,7 +38,7 @@ test('editorial build, SSR and shared presentation without database writes', { t
     if (req.url === '/api/conditions/cache') { res.end('{}'); return; }
     if (req.url === '/api/catalogue/cache') { res.end('{"conditions":{},"streams":[]}'); return; }
     if (req.url === '/api/auth/session') { res.end(JSON.stringify({ user: { id: 99, email: 'fixture@example.test', hasPassword: true, hasGoogle: false }, csrf: 'fixture-csrf', recent: true, googleAvailable: false, pendingFavoriteId: null })); return; }
-    if (req.url === '/api/auth/favorites') { res.end(JSON.stringify({ observatories: catalogue, ids: catalogue.map(row => row.id), csrf: 'fixture-csrf' })); return; }
+    if (req.url === '/api/auth/favorites') { res.end(JSON.stringify({ userId: 99, observatories: catalogue, ids: catalogue.map(row => row.id), csrf: 'fixture-csrf' })); return; }
     if (req.url.startsWith('/api/observatories/')) {
       if (mode === 'missing') { res.writeHead(404).end('{}'); return; }
       if (mode === 'outage') { res.writeHead(503).end('{}'); return; }

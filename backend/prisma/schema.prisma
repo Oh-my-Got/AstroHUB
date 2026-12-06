@@ -9,6 +9,7 @@ datasource db {
   provider = "postgresql"
 }
 
+// IDs are stable identities. Match applied migrations: delete cascades, updates do not.
 model Observatory {
   listed      Boolean  @default(true)
   id          Int      @id @default(autoincrement())
@@ -42,7 +43,7 @@ model Feed {
   stream StreamCache?
   id            Int         @id @default(autoincrement())
   observatoryId Int         @map("observatory_id")
-  observatory   Observatory @relation(fields: [observatoryId], references: [id], onDelete: Cascade)
+  observatory   Observatory @relation(fields: [observatoryId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   title         String      @db.VarChar(200)
   provider      String      @db.VarChar(100)
   type          FeedType
@@ -58,7 +59,7 @@ model Feed {
 
 model ConditionsCache {
   observatoryId Int @id @map("observatory_id")
-  observatory Observatory @relation(fields: [observatoryId], references: [id], onDelete: Cascade)
+  observatory Observatory @relation(fields: [observatoryId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   latitude Float
   longitude Float
   data Json?
@@ -82,7 +83,7 @@ model User {
 model SessionLineage {
   id String @id @default(uuid()) @db.Uuid
   userId Int @map("user_id")
-  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade, onUpdate:NoAction)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
   authenticatedAt DateTime @map("authenticated_at") @db.Timestamptz(3)
@@ -96,7 +97,7 @@ model SessionLineage {
 model SessionToken {
   tokenHash String @id @map("token_hash") @db.Char(64)
   lineageId String @map("lineage_id") @db.Uuid
-  lineage SessionLineage @relation(fields:[lineageId],references:[id],onDelete:Cascade)
+  lineage SessionLineage @relation(fields:[lineageId],references:[id],onDelete:Cascade, onUpdate:NoAction)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   retiredAt DateTime? @map("retired_at") @db.Timestamptz(3)
   validUntil DateTime? @map("valid_until") @db.Timestamptz(3)
@@ -123,8 +124,8 @@ model AuthFlow {
 model Favorite {
   userId Int @map("user_id")
   observatoryId Int @map("observatory_id")
-  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
-  observatory Observatory @relation(fields:[observatoryId], references:[id], onDelete:Cascade)
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade, onUpdate:NoAction)
+  observatory Observatory @relation(fields:[observatoryId], references:[id], onDelete:Cascade, onUpdate:NoAction)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   @@id([userId, observatoryId])
   @@index([observatoryId])
@@ -133,7 +134,7 @@ model Favorite {
 
 model StreamCache {
  feedId Int @id @map("feed_id")
- feed Feed @relation(fields:[feedId], references:[id], onDelete:Cascade)
+ feed Feed @relation(fields:[feedId], references:[id], onDelete:Cascade, onUpdate:NoAction)
  reference String
  data Json?
  checkedAt DateTime? @map("checked_at") @db.Timestamptz(3)

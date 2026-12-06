@@ -5,18 +5,44 @@ import leafletStyles from 'leaflet/dist/leaflet.css?inline';
 import {groupMapSites,type MapSite} from './map-data';
 export interface MapController {setInteraction(enabled:boolean):void;zoomIn():void;zoomOut():void;reset():void;focus(id:number):void;dispose():void;}
 
-export function createLeafletMap(host:HTMLElement,sites:MapSite[],onTileError:()=>void,onSelect?:(site:MapSite)=>void):MapController {
+export function createLeafletMap(host:HTMLElement,sites:MapSite[],onTileAvailability:(unavailable:boolean)=>void,onSelect?:(site:MapSite)=>void):MapController {
   const style=document.createElement('style');style.dataset.leafletStyles='true';style.textContent=leafletStyles;document.head.append(style);
   const map=L.map(host,{zoomControl:false,zoomSnap:1,scrollWheelZoom:false,dragging:false,touchZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,inertia:false,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false,minZoom:0,maxZoom:12,maxBounds:[[-85.0511,-180],[85.0511,180]],maxBoundsViscosity:1});
   const layer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',maxZoom:12,updateWhenIdle:true,keepBuffer:1,noWrap:true,bounds:[[-85.0511,-180],[85.0511,180]],
+    opacity:0,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',maxZoom:12,updateWhenIdle:true,keepBuffer:1,noWrap:true,bounds:[[-85.0511,-180],[85.0511,180]],
   });
-  let reported=false;
-  const report=()=>{if(!reported){reported=true;onTileError();}};
-  const timeout=setTimeout(report,8000);
-  layer.on('tileerror',report);
-  let tilesAvailable=false;
-  layer.on('tileload',()=>{clearTimeout(timeout);tilesAvailable=true;if(map.hasLayer(atlas))map.removeLayer(atlas);});
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let fallback = true, timedOut = false;
+  let reported: boolean | undefined;
+  const tiles = new Map<HTMLElement, {coords:L.Coords; state:'pending'|'loaded'|'failed'}>();
+  function assessTiles() {
+    if (layer.isLoading() && !timedOut) return;
+    const viewport = map.getPixelBounds(), size = layer.getTileSize();
+    let total = 0, loaded = 0;
+    for (const tile of tiles.values()) {
+      if (tile.coords.z !== map.getZoom()) continue;
+      const min = L.point(tile.coords.x * size.x, tile.coords.y * size.y);
+      if (!viewport.overlaps(L.bounds(min, min.add(size)))) continue;
+      total++;
+      if (tile.state === 'loaded') loaded++;
+    }
+    // Assess the settled current viewport, not a lifetime success flag or one failed tile.
+    // Pending tiles count as unavailable only after the existing eight-second deadline.
+    fallback = loaded === 0 || (total - loaded >= 2 && loaded * 2 < total);
+    layer.setOpacity(fallback ? 0 : 1);
+    if (fallback) { if (!map.hasLayer(atlas)) atlas.addTo(map); }
+    else if (map.hasLayer(atlas)) map.removeLayer(atlas);
+    if (reported !== fallback) { reported = fallback; onTileAvailability(fallback); }
+  }
+  layer.on('loading', () => {
+    timedOut = false; clearTimeout(timeout);
+    timeout = setTimeout(() => { timedOut = true; assessTiles(); }, 8000);
+  });
+  layer.on('tileloadstart', event => { tiles.set(event.tile, {coords:event.coords, state:'pending'}); });
+  layer.on('tileload', event => { const tile=tiles.get(event.tile); if(tile)tile.state='loaded'; if(timedOut)assessTiles(); });
+  layer.on('tileerror', event => { const tile=tiles.get(event.tile); if(tile)tile.state='failed'; });
+  layer.on('tileunload', event => { tiles.delete(event.tile); });
+  layer.on('load', () => { clearTimeout(timeout); assessTiles(); });
   layer.addTo(map);
   // Local atlas silhouette remains usable when remote tiles fail.
   const atlas=L.layerGroup();
@@ -31,7 +57,7 @@ export function createLeafletMap(host:HTMLElement,sites:MapSite[],onTileError:()
     for(const {marker,group} of rendered){const active=group.some(site=>site.id===id);const element=marker.getElement();element?.classList.toggle('is-selected',active);element?.setAttribute('aria-pressed',String(active));marker.setZIndexOffset(active?500:0);}
   }
   function redraw(){
-    if(!tilesAvailable&&!map.hasLayer(atlas))atlas.addTo(map);
+    if(fallback&&!map.hasLayer(atlas))atlas.addTo(map);
     markers.clearLayers();rendered=[];
     for(const group of groupMapSites(sites,site=>map.project([site.latitude,site.longitude],map.getZoom()))){
       const first=group[0];
@@ -61,6 +87,7 @@ export function createLeafletMap(host:HTMLElement,sites:MapSite[],onTileError:()
   }
   function reset(){map.fitBounds([[-55,-180],[75,180]],{animate:false,padding:[0,0]});}
   map.on('zoomend',redraw);
+  map.on('moveend',assessTiles);
   reset();redraw();host.style.touchAction='pan-y';
   let interactive=false;
   const panKeys:Record<string,[number,number]>={ArrowLeft:[-80,0],ArrowRight:[80,0],ArrowUp:[0,-80],ArrowDown:[0,80]};
@@ -79,6 +106,6 @@ export function createLeafletMap(host:HTMLElement,sites:MapSite[],onTileError:()
     },
     zoomIn(){map.zoomIn(1,{animate:false});},zoomOut(){map.zoomOut(1,{animate:false});},reset,
     focus(id){const site=sites.find(site=>site.id===id);if(!site)return;select(id);map.closePopup();map.setView([site.latitude,site.longitude],6,{animate:false});},
-    dispose(){host.removeEventListener('keydown',keydown);clearTimeout(timeout);resize.disconnect();map.off('zoomend',redraw);map.remove();style.remove();},
+    dispose(){host.removeEventListener('keydown',keydown);clearTimeout(timeout);resize.disconnect();map.off('zoomend',redraw);map.off('moveend',assessTiles);layer.off();tiles.clear();map.remove();style.remove();},
   };
 }

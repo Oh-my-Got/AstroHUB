@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,readFileSync,existsSync} from 'node:fs';
 import {database} from '../../backend/src/database.ts';
 import {createSession} from '../../backend/src/auth-sessions.ts';
 import {randomToken} from '../../backend/src/auth-crypto.ts';
@@ -8,10 +8,10 @@ import {listFavorites} from '../../backend/src/favorites.ts';
 import {cloudLabel,sourceDescription} from '../src/lib/card-presentation.ts';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const base=process.env.CATALOGUE_TEST_URL||'http://127.0.0.1:4321';
-const rows=await (await fetch('http://127.0.0.1:3001/api/observatories')).json();
+const rows=await (await fetch((process.env.BACKEND_URL||'http://127.0.0.1:3001')+'/api/observatories')).json();
 const now=Date.now(),checked=new Date(now).toISOString(),expires=new Date(now+900000).toISOString();
 const covers=[0,20,21,40,41,70,71,100,null,50,80,10];
-const conditions=Object.fromEntries(rows.map((row,i)=>[row.id,i===10?{state:'unavailable',data:null,fetchedAt:null,expiresAt:null}:{state:i===11?'stale':'success',data:{source:'Open-Meteo',observedAt:checked,temperatureC:4.2,humidityPercent:85,windSpeedKmh:6.1,cloudCoverPercent:covers[i]},fetchedAt:checked,expiresAt:expires}]));
+const conditions=Object.fromEntries(rows.map((row,i)=>[row.id,i===10?{state:'unavailable',data:null,fetchedAt:null,expiresAt:null}:{state:i===11?'stale':'success',data:{source:'Open-Meteo',observedAt:checked,temperatureC:4.2,humidityPercent:85,windSpeedKmh:6.1,cloudCoverPercent:covers[i% covers.length]},fetchedAt:checked,expiresAt:expires}]));
 const statuses=['live','scheduled','offline','unknown'];
 const streams=rows.map((row,i)=>({feedId:10000+i,observatoryId:row.id,state:'success',data:{status:statuses[i%4],embeddable:true},checkedAt:checked,expiresAt:expires}));
 let user,browser;
@@ -26,7 +26,7 @@ try{
  await context.addCookies([{name:'astro_session',value:session.token,url:base}]);
  const p=await context.newPage();p.setDefaultTimeout(15000);
  await p.route('**/api/catalogue/cache/',route=>route.fulfill({json:{conditions,streams}}));
- let media=0;p.on('request',r=>{if(/youtube|googlevideo|ytimg/.test(new URL(r.url()).hostname))media++;});
+ let media=0;p.on('request',r=>{if(r.resourceType()!=='image'&&/youtube|googlevideo|ytimg/.test(new URL(r.url()).hostname))media++;});
  mkdirSync('test-results',{recursive:true});
  for(const route of ['/#observatories','/account/#favorites']){
   await p.goto(base+route,{waitUntil:'domcontentloaded'});
@@ -39,8 +39,10 @@ try{
    await card.locator('.country-flag').evaluate(image=>image.decode());
    assert.equal(await card.locator('.country-flag').evaluate(image=>image.naturalWidth>0),true);
    assert.equal(await card.locator('.stream-badge').getAttribute('data-status'),statuses[i%4]);
-   assert.equal(await card.locator('.source-types').textContent(),row.cameraLabel ?? sourceDescription(row.sourceSummaries));
-   if(i!==10||route.startsWith('/account'))assert.equal(await card.locator('[data-cloud-label]').textContent(),cloudLabel(i===10?null:covers[i]));
+   const path=new URL('../src/content/observatories/'+row.slug+'.json',import.meta.url);
+   const editorial=existsSync(path)?JSON.parse(readFileSync(path,'utf8')):{};
+   assert.equal(await card.locator('.source-types').textContent(),editorial.cameraLabel ?? row.cameraLabel ?? sourceDescription(row.sourceSummaries));
+   if(i!==10||route.startsWith('/account'))assert.equal(await card.locator('[data-cloud-label]').textContent(),cloudLabel(i===10?null:covers[i% covers.length]));
    else assert.match(await card.locator('[data-condition-status]').textContent(),/Cached data|Weather unavailable/);
    assert.equal(await card.locator('[data-card-weather]').count(),1);
    assert.equal(await card.locator('[data-favorite-control]').count(),1);
@@ -53,7 +55,7 @@ try{
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,route+' '+width);
   }
   await p.setViewportSize({width:1440,height:1000});
-  const sample=p.locator('.observatory-card').filter({hasText:'Northumberland'});await sample.scrollIntoViewIfNeeded();
+  const sample=p.locator(`.observatory-card[data-observatory-id="${rows[0].id}"]`);await sample.scrollIntoViewIfNeeded();
   await sample.screenshot({path:'test-results/card-'+(route.startsWith('/account')?'favorites':'home')+'.png'});
  }
  assert.equal(media,0);

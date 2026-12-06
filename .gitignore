@@ -8,3 +8,31 @@ dist/
 !.env.example
 /backend/src/generated/
 /frontend/test-results/
+
+# Local verification exports, disposable databases and academic test artifacts.
+/test-results/
+
+# Private development records and machine-local material
+AGENTS.md
+.codex/
+.agents/
+.vscode/
+.idea/
+/exports/
+/db/
+/docs/PHASE_*
+/docs/audits/
+/docs/WORKPLAN.md
+/docs/DECISIONS.md
+/docs/REMEDIATION_INDEX.md
+/docs/PROJECT_SPEC.md
+/docs/REQUIREMENTS_TRACEABILITY.md
+*.bundle
+*.dump
+*.backup
+*.pem
+*.key
+playwright-report/
+coverage/
+.DS_Store
+Thumbs.db

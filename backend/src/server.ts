@@ -1,3 +1,4 @@
+import { startSessionCleanup } from './session-cleanup.ts';
 import {detailStreams,readStreamCache,startStreamRefresh} from './streams.ts';
 import { handleAuth } from './auth-http.ts';
 import { createServer } from 'node:http';
@@ -98,9 +99,11 @@ const server = createServer(async (request, response) => {
   }
 });
 
+let stopSessions: (()=>Promise<void>)|undefined;
 let stopStreams: (()=>Promise<void>)|undefined;
 let stopRefresh: (() => Promise<void>) | undefined;
 server.listen(port, host, () => {
+  if (process.env.NODE_ENV !== 'test') stopSessions = startSessionCleanup();
   if(process.env.NODE_ENV!=='test'&&process.env.STREAM_REFRESH!=='disabled')stopStreams=startStreamRefresh();
   // Test instances stay deterministic and never call live providers.
   if (process.env.NODE_ENV !== 'test' && process.env.CONDITIONS_REFRESH !== 'disabled') {
@@ -114,7 +117,7 @@ server.listen(port, host, () => {
 
 function shutdown() {
   const closed = new Promise<void>(resolve => server.close(() => resolve()));
-  void Promise.allSettled([stopRefresh?.(), stopStreams?.(), closed]).then(() => database.$disconnect());
+  void Promise.allSettled([stopSessions?.(), stopRefresh?.(), stopStreams?.(), closed]).then(() => database.$disconnect());
 }
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);

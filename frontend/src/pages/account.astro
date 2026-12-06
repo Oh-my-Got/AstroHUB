@@ -6,23 +6,23 @@ import {withCatalogueEditorial} from '../lib/observatory-editorial';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import AuthContext from '../components/AuthContext.astro';
 import {authRequest,copyCookies,messages,type AccountSnapshot} from '../lib/account-server';
+import {readFormBody,BodyTooLargeError} from '../lib/request-body';
 export const prerender=false;
 Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('Referrer-Policy','same-origin');
 let snapshot:AccountSnapshot|undefined;
 let error='',email='',operation='',intent='',errorCode='';
-let returnTo=Astro.url.searchParams.get('returnTo')??'/account';
+let returnTo=Astro.url.searchParams.get('returnTo')??'/account/';
 let observatoryId=Astro.url.searchParams.get('observatoryId')??'';
 let unavailable=false;
 if(Astro.request.method==='POST') {
   try {
-    const text=await Astro.request.text();
-    if(new TextEncoder().encode(text).length>16384)throw new Error();
+    const text=await readFormBody(Astro.request);
     const form=new URLSearchParams(text);
     operation=form.get('operation')??'';
     intent=form.get('intent')??'';
     if(!['login','register','logout','password','reauth','google'].includes(operation))throw new Error();
-    returnTo=form.get('returnTo')??'/account';observatoryId=form.get('observatoryId')??'';
+    returnTo=form.get('returnTo')??'/account/';observatoryId=form.get('observatoryId')??'';
     email=(form.get('email')??'').slice(0,254);
     const result=await authRequest(operation,Astro.request,text);
     copyCookies(result,Astro.response.headers);
@@ -36,7 +36,10 @@ if(Astro.request.method==='POST') {
     error=messages[errorCode]??messages.service_unavailable;
     Astro.response.status=result.status;
     if(result.headers.has('Retry-After'))Astro.response.headers.set('Retry-After',result.headers.get('Retry-After')!);
-  } catch {error=messages.service_unavailable;Astro.response.status=503;}
+  } catch (cause) {
+    if(cause instanceof BodyTooLargeError)return new Response(null,{status:413,headers:Astro.response.headers});
+    error=messages.service_unavailable;Astro.response.status=503;
+  }
 } else if(Astro.request.method!=='GET') {
   return new Response('Method not allowed',{status:405,headers:{Allow:'GET, POST','Cache-Control':'private, no-store'}});
 } else {
@@ -53,7 +56,9 @@ const context={csrf:snapshot?.csrf??'',returnTo,observatoryId};
 const user=snapshot?.user;
 let favorites:CatalogueObservatory[]=[];
 let favoritesError=false;
-const favoriteNotice=Astro.url.searchParams.get('favoriteError')==='observatory_unavailable'
+const favoriteNotice=Astro.url.searchParams.get('favoriteError')==='account_changed'
+  ? 'Your account changed in another tab. Review this account before changing favorites.'
+  : Astro.url.searchParams.get('favoriteError')==='observatory_unavailable'
   ? 'That observatory is no longer available. It was not saved.'
   : Astro.url.searchParams.has('favoriteError')?'Could not save your observatory. Retry below.':'';
 if(user && !unavailable) {
@@ -63,6 +68,7 @@ if(user && !unavailable) {
     if(result.status===401)return Astro.redirect('/account/',303);
     if(!result.ok)throw new Error();
     const data=await result.json();
+    if(data.userId!==user.id)throw new Error('Account changed');
     favorites=withCatalogueEditorial(normalizeCatalogue(data.observatories));
     if(snapshot)snapshot.csrf=data.csrf;
   } catch {favoritesError=true;}
@@ -163,14 +169,14 @@ const linkPasswordError=!!user && !user.hasGoogle && user.hasPassword && !unavai
     <section id="favorites" aria-labelledby="favorites-title" data-favorites-owner data-user-id={user?.id}>
       <header class="collection-heading"><div><p class="eyebrow">Your personal atlas</p><h2 id="favorites-title" tabindex="-1">Favorites</h2></div><a href="/#observatories">Browse observatories</a></header>
       <p data-favorite-notice role="status">{favoritesError?'Favorites could not be loaded. Please retry.':favoriteNotice}</p>
-      {unavailable ? <p>Account information is temporarily unavailable.</p> : !user ? <div class="collection-prompt"><span class="collection-star" aria-hidden="true">♡</span><div><h3>Make room for wonder.</h3><p>Log in or create an account to save observatories.</p><a href="/account/?returnTo=%2Faccount%23favorites#account">Sign in for favorites ↗</a></div></div> : <>
+      {unavailable ? <p>Account information is temporarily unavailable.</p> : !user ? <div class="collection-prompt"><span class="collection-star" aria-hidden="true">♡</span><div><h3>Make room for wonder.</h3><p>Log in or create an account to save observatories.</p><a href="/account/?returnTo=%2Faccount%2F%23favorites#account">Sign in for favorites ↗</a></div></div> : <>
         {(favoritesError || favoriteNotice) && <p><a href="/account/#favorites">Reload favorites</a></p>}
-        {observatoryId && <form method="post" action="/api/favorites/"><input type="hidden" name="csrf" value={snapshot?.csrf}/><input type="hidden" name="action" value="add"/><input type="hidden" name="observatoryId" value={observatoryId}/><button>Save this observatory</button></form>}
-        {snapshot?.pendingFavoriteId && <form method="post" action="/api/favorites/"><input type="hidden" name="csrf" value={snapshot.csrf}/><input type="hidden" name="action" value="pending"/><button>Retry saving your observatory</button></form>}
+        {observatoryId && <form method="post" action="/api/favorites/"><input type="hidden" name="csrf" value={snapshot?.csrf}/><input type="hidden" name="expectedUserId" value={user.id}/><input type="hidden" name="action" value="add"/><input type="hidden" name="observatoryId" value={observatoryId}/><button>Save this observatory</button></form>}
+        {snapshot?.pendingFavoriteId && <form method="post" action="/api/favorites/"><input type="hidden" name="csrf" value={snapshot.csrf}/><input type="hidden" name="expectedUserId" value={user.id}/><input type="hidden" name="action" value="pending"/><button>Retry saving your observatory</button></form>}
         <p data-stream-cache-notice role="status"></p><button type="button" data-stream-cache-retry hidden>Retry cached feed status</button>
         <p data-gallery-notice role="status"></p><button type="button" data-gallery-retry hidden>Retry cached conditions</button>
 
-        <ObservatoryGrid observatories={favorites} favoriteCsrf={snapshot?.csrf} favoriteSaved emptyMessage={favoritesError?'Your saved list is temporarily unavailable.':'No saved observatories yet.'}/>
+        <ObservatoryGrid observatories={favorites} favoriteCsrf={snapshot?.csrf} favoriteUserId={user.id} favoriteSaved emptyMessage={favoritesError?'Your saved list is temporarily unavailable.':'No saved observatories yet.'}/>
         <p data-favorites-empty hidden>No saved observatories yet.</p>
       </>}
 

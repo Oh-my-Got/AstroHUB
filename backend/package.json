@@ -4,13 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=22.23.5 <23"
   },
   "scripts": {
     "dev": "node --env-file=.env --watch src/server.ts",
     "check": "tsc --noEmit",
     "build": "tsc",
-    "start": "node --env-file=.env dist/server.js",
+    "start": "node --env-file-if-exists=.env scripts/start.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
@@ -41,6 +41,7 @@
   },
   "overrides": {
     "deepmerge-ts": "8.0.2",
-    "mysql2": "3.24.4"
+    "mysql2": "3.24.4",
+    "effect": "3.22.5"
   }
 }

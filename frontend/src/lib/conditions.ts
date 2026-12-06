@@ -5,7 +5,6 @@ export interface Weather {
 }
 export type Conditions = {state:'success'|'stale';data:Weather;fetchedAt:string;expiresAt:string}
   | {state:'unknown'|'unavailable';data:null;fetchedAt:null;expiresAt:null};
-export const unknownConditions = (): Conditions => ({state:'unknown',data:null,fetchedAt:null,expiresAt:null});
 export function normalizeConditions(value: unknown): Conditions | null {
   if (!value || typeof value !== 'object') return null;
   const row=value as Record<string, unknown>;

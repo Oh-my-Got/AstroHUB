@@ -65,7 +65,7 @@ export function mountDetailStreams(root: HTMLElement) {
 }
 
 export function mountGalleryStreams(root:HTMLElement){
- let rows:StreamState[]=[],pending=false,started=false,lastRead=0,retryDelay=60000;
+ let rows:StreamState[]=[],pending=false,started=false,lastRead=0,retryDelay=60000,disposed=false;
  const notice=root.querySelector<HTMLElement>('[data-stream-cache-notice]'),retry=root.querySelector<HTMLButtonElement>('[data-stream-cache-retry]');
  function patch(){
   for(const card of root.querySelectorAll<HTMLElement>('[data-observatory-id]')){
@@ -79,20 +79,28 @@ export function mountGalleryStreams(root:HTMLElement){
 
   }
  }
+ const receive=(update:import('./gallery-cache').CacheUpdate)=>{
+  if(disposed||!root.isConnected)return;
+  try{if(!update.ok)throw new Error('Cache unavailable');rows=normalizeStreams((update.value as {streams?:unknown})?.streams);patch();if(notice)notice.textContent='';if(retry)retry.hidden=true;return true;}
+  catch{if(notice)notice.textContent='Cached feed status is unavailable.';if(retry)retry.hidden=false;return false;}
+ };
+ let unsubscribe:(()=>void)|undefined=catalogueCache.subscribe(receive);
  async function load(again=false){
-  if(pending)return;pending=true;started=true;lastRead=Date.now();if(retry)retry.disabled=true;
-  try{const batch=await catalogueCache.load(again) as {streams:unknown};rows=normalizeStreams(batch.streams);retryDelay=60000;if(root.isConnected){patch();if(notice)notice.textContent='';if(retry)retry.hidden=true;}}
-  catch{retryDelay=Math.min(retryDelay*2,15*60000);if(notice)notice.textContent='Cached feed status is unavailable.';if(retry)retry.hidden=false;}
-  finally{pending=false;if(retry)retry.disabled=false;}
+  if(pending||disposed)return;pending=true;started=true;lastRead=Date.now();if(retry)retry.disabled=true;
+  try{const value=await catalogueCache.load(again);if(!receive({ok:true,value}))throw new Error('Invalid stream batch');retryDelay=60000;}catch{retryDelay=Math.min(retryDelay*2,15*60000);}
+  finally{pending=false;if(!disposed&&retry)retry.disabled=false;}
  }
- retry?.addEventListener('click',()=>{void load(true);});
- if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();void load();}},{rootMargin:'300px'});observer.observe(root);window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});}
+ const onRetry=()=>{void load(true);};retry?.addEventListener('click',onRetry);
+ let observer:IntersectionObserver|undefined;
+ if('IntersectionObserver' in window){observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer?.disconnect();void load();}},{rootMargin:'300px'});observer.observe(root);}
  else void load();
  const refresh=()=>{if(started&&!document.hidden&&root.isConnected&&Date.now()-lastRead>=retryDelay)void load(true);};
  let timer:ReturnType<typeof setInterval>|undefined;
- const startTimer=()=>{if(timer===undefined)timer=setInterval(()=>{patch();refresh();},30000);};
- startTimer();
- document.addEventListener('visibilitychange',refresh);
- window.addEventListener('pageshow',event=>{if(event.persisted){startTimer();if(started)void load(true);}});
- window.addEventListener('pagehide',()=>{clearInterval(timer);timer=undefined;});
+ const startTimer=()=>{if(timer===undefined)timer=setInterval(()=>{if(!root.isConnected){dispose();return;}patch();refresh();},30000);};
+ const pause=()=>{clearInterval(timer);timer=undefined;unsubscribe?.();unsubscribe=undefined;observer?.disconnect();};
+ const onShow=(event:PageTransitionEvent)=>{if(event.persisted){unsubscribe??=catalogueCache.subscribe(receive);startTimer();if(started)void load(true);else observer?.observe(root);}};
+ const onHide=(event:PageTransitionEvent)=>{pause();if(!event.persisted)dispose();};
+ function dispose(){disposed=true;pause();retry?.removeEventListener('click',onRetry);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('pageshow',onShow);window.removeEventListener('pagehide',onHide);}
+ startTimer();document.addEventListener('visibilitychange',refresh);window.addEventListener('pageshow',onShow);window.addEventListener('pagehide',onHide);
+ return dispose;
 }

@@ -5,6 +5,8 @@ export async function mountFavorites(account=false) {
   const notices=[...document.querySelectorAll<HTMLElement>('[data-favorite-notice]')];
   const say=(text:string)=>notices.forEach(n=>{n.textContent=text;});
   let generation=0;
+  let expectedUserId=account?Number(owner?.dataset.userId)||null:null;
+  let checking=false;
   const pending=new Set<string>();
   window.addEventListener('pagehide',()=>{generation++;});
   if(!account)window.addEventListener('pageshow',event=>{if(event.persisted)window.location.reload();});
@@ -25,24 +27,49 @@ export async function mountFavorites(account=false) {
     button.setAttribute('aria-label',`${saved?'Remove':'Save'} ${control.dataset.name}${saved?' from favorites':' to favorites'}`);
     button.textContent=saved?'♥ Saved':'♡ Save';
   }
-  if(!account) {
-    const epoch=generation;
+  function reloadIdentity() {
+    generation++;
+    if(account)document.querySelector<HTMLElement>('.account-layout')?.setAttribute('hidden','');
+    controls.forEach(c=>{c.querySelector('button')!.disabled=true;});
+    location.reload();
+  }
+  async function revalidate() {
+    // An abandoned optimistic operation may already have committed. Fresh SSR is
+    // safer than rolling it back into a potentially different account's view.
+    if(pending.size){reloadIdentity();return;}
+    const epoch=++generation;
+    checking=true;
+    controls.forEach(c=>{c.querySelector('button')!.disabled=true;});
     try {
       const response=await fetch('/api/favorites/',{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(epoch!==generation)return;
-      if(response.status===401)return;
+      if(response.status===401){
+        if(expectedUserId!==null){reloadIdentity();return;}
+        controls.forEach(c=>{c.querySelector<HTMLFormElement>('form')!.hidden=true;});
+        checking=false;return;
+      }
       if(!response.ok)throw new Error();
       const data=await response.json();
       if(epoch!==generation)return;
-      if(!Array.isArray(data.ids)||typeof data.csrf!=='string')throw new Error();
+      if(!Array.isArray(data.ids)||typeof data.csrf!=='string'||!Number.isSafeInteger(data.userId)||data.userId<1)throw new Error();
+      if((account || expectedUserId!==null) && data.userId!==expectedUserId){reloadIdentity();return;}
+      expectedUserId=data.userId;
       controls.forEach(control=>{
         const form=control.querySelector<HTMLFormElement>('form')!;
         (form.elements.namedItem('csrf') as HTMLInputElement).value=data.csrf;
-        render(control,data.ids.includes(Number(control.dataset.id)));
+        (form.elements.namedItem('expectedUserId') as HTMLInputElement).value=String(data.userId);
+        if(!account)render(control,data.ids.includes(Number(control.dataset.id)));
         form.hidden=false;
+        form.querySelector('button')!.disabled=false;
       });
-    } catch {say('Favorite status is unavailable. Open your account to retry.');return;}
+      checking=false;
+    } catch {if(epoch===generation)say('Favorite status is unavailable. Reload or return to this tab to retry.');}
   }
+  window.addEventListener('focus',()=>{if(!document.hidden)void revalidate();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){generation++;checking=true;controls.forEach(c=>{c.querySelector('button')!.disabled=true;});}
+    else void revalidate();
+  });
   function count() {
     if(!account)return;
     const remaining=owner?.querySelectorAll('.observatory-card:not([hidden])').length??0;
@@ -56,7 +83,7 @@ export async function mountFavorites(account=false) {
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       const id=control.dataset.id!;
-      if(pending.has(id))return;
+      if(checking || expectedUserId===null || pending.has(id))return;
       pending.add(id);
       const epoch=generation;
       const body=new URLSearchParams();
@@ -81,9 +108,11 @@ export async function mountFavorites(account=false) {
         const response=await fetch('/api/favorites/',{method:'POST',headers:{Accept:'application/json'},body,signal:AbortSignal.timeout(15000)});
         if(epoch!==generation)return;
         if(response.status===401){generation++;login(id,!saved);return;}
+        if(response.status===409){reloadIdentity();return;}
         if(!response.ok || !response.headers.get('Content-Type')?.includes('application/json'))throw new Error();
         const result=await response.json();
         if(epoch!==generation)return;
+        if(result.userId!==expectedUserId){reloadIdentity();return;}
         if(result.saved!==!saved)throw new Error();
         if(card && saved)card.remove();
         say(saved?'Removed from favorites.':'Saved to favorites.');
@@ -100,4 +129,5 @@ export async function mountFavorites(account=false) {
       }
     });
   });
+  if(!account)await revalidate();
 }

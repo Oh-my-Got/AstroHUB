@@ -42,7 +42,9 @@ test('Twitch shared detail player, source fallback and YouTube regression (no da
     for (let i = 0; i < 120; i++) { try { if ((await fetch(origin + '/observatories/' + channels[0] + '/')).ok) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 250)); }
     assert.ok(ready, serverLog);
     const { chromium } = createRequire(import.meta.url)('playwright');
-    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    // Default to the browser revision provisioned by the locked Playwright package.
+    // An explicit channel remains available for optional real-provider acceptance.
+    browser = await chromium.launch({ channel: process.env.TEST_BROWSER_CHANNEL || undefined, headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     if (!live) await context.route('**/*', route => {
       const url = new URL(route.request().url());

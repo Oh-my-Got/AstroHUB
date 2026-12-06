@@ -23,7 +23,13 @@ if (configuredSite) {
 export default defineConfig({
   integrations: [react()],
   output: 'static',
-  adapter: node({ mode: 'standalone' }),
+  adapter: node({ mode: 'standalone', bodySizeLimit: 16_384 }),
+  // Patched Astro validates Host before constructing the URL used by its CSRF check.
+  security: { allowedDomains: site ? [{
+    hostname: new URL(site).hostname,
+    protocol: new URL(site).protocol.slice(0, -1),
+    port: new URL(site).port,
+  }] : [{ hostname: '127.0.0.1', protocol: 'http' }, { hostname: 'localhost', protocol: 'http' }] },
   site,
   trailingSlash: 'always',
   server: { host: '127.0.0.1', port: 4321 },

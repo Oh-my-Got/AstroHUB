@@ -20,7 +20,7 @@ export async function passwordAuth(action:string, input:Record<string,string>, t
       if (action==='reauth') {
         if (!current || current.user.id!==user?.id) throw new AuthError(401,'sign_in_required');
         await tx.sessionLineage.update({where:{id:current.lineage.id},data:{authenticatedAt:new Date()}});
-        return {...await rotateSession(tx,current,new Date(),true),returnTo:'/account'};
+        return {...await rotateSession(tx,current,new Date(),true),returnTo:'/account/'};
       }
       if (current) throw new AuthError(409,'already_signed_in');
       const owner=action==='register'?await tx.user.create({data:{email:email!,passwordHash:hash}}):user!;
@@ -40,7 +40,7 @@ export async function setFirstPassword(input:Record<string,string>,token:string|
     requireRecent(current);
     const result=await tx.user.updateMany({where:{id:current.user.id,passwordHash:null},data:{passwordHash:hash}});
     if (result.count!==1) throw new AuthError(409,'password_already_set');
-    return {...await rotateSession(tx,current,new Date(),true),returnTo:'/account'};
+    return {...await rotateSession(tx,current,new Date(),true),returnTo:'/account/'};
   });
 }
 export async function startGoogleFlow(intent:string,input:Record<string,string>,browser:string,token:string|undefined) {
@@ -87,7 +87,7 @@ export async function finishGoogleFlow(flow:GoogleFlow,identity:GoogleIdentity,t
       if(flow.intent==='reauth') {
         if(!current || current.user.googleSub!==identity.sub) throw new AuthError(403,'reauth_failed');
         await tx.sessionLineage.update({where:{id:current.lineage.id},data:{authenticatedAt}});
-        return {...await rotateSession(tx,current,new Date(),true),returnTo:'/account'};
+        return {...await rotateSession(tx,current,new Date(),true),returnTo:'/account/'};
       }
       const owner=await tx.user.findUnique({where:{googleSub:identity.sub}});
       if(flow.intent==='link') {
@@ -96,7 +96,7 @@ export async function finishGoogleFlow(flow:GoogleFlow,identity:GoogleIdentity,t
         if((owner && owner.id!==current.user.id) || (current.user.googleSub && current.user.googleSub!==identity.sub)) throw new AuthError(409,'google_conflict');
         const result=await tx.user.updateMany({where:{id:current.user.id,OR:[{googleSub:null},{googleSub:identity.sub}]},data:{googleSub:identity.sub}});
         if(result.count!==1) throw new AuthError(409,'google_conflict');
-        return {...await rotateSession(tx,current,new Date(),true),returnTo:'/account'};
+        return {...await rotateSession(tx,current,new Date(),true),returnTo:'/account/'};
       }
       if(current && (!owner || current.user.id!==owner.id)) throw new AuthError(409,'already_signed_in');
       let user=owner;

@@ -10,7 +10,7 @@ test('production SSR contract', { timeout: 45000 }, async () => {
     country: 'Chile', latitude: -24, longitude: -70,
     description: 'Created after the frontend build.', officialUrl: 'https://example.org/',
     feeds: [
-      { id: 1, title: 'Known video', provider: 'Example', type: 'video', sourceUrl: 'https://example.org/video', embedRef: 'example-video' },
+      { id: 1, title: 'Known video', provider: 'YouTube', type: 'video', sourceUrl: 'https://www.youtube.com/watch?v=abcdefghijk', embedRef: 'abcdefghijk' },
       { id: 2, title: 'Known image', provider: 'Example', type: 'image', sourceUrl: 'https://example.org/image.jpg', embedRef: null },
       { id: 3, title: 'Known external source', provider: 'Example', type: 'external', sourceUrl: 'https://example.org/source' },
     ] };
@@ -62,14 +62,14 @@ test('production SSR contract', { timeout: 45000 }, async () => {
     assert.match(page.html, /Runtime observatory/);
     assert.match(page.html, /Created after the frontend build/);
     assert.match(page.html, /Chile/);
-    assert.ok(page.html.includes('24.00° S / 70.00° W'));
+    assert.match(page.html, /24\.00° S\s*·\s*70\.00° W/);
     assert.match(page.html, /property="og:title"/);
     assert.equal((page.html.match(/<h1(?:\s|>)/g) ?? []).length, 1);
     for (const feed of core.feeds) {
       assert.ok(page.html.includes('href="' + feed.sourceUrl + '"'), 'Feed accessible in HTML without JS');
       assert.ok(page.html.includes(feed.title));
     }
-    assert.equal((page.html.match(/data-stream-status[^>]*>Status unknown\.</g) ?? []).length, core.feeds.length);
+    assert.equal((page.html.match(/data-stream-status[^>]*>Status unknown\.</g) ?? []).length, 1, 'Only the supported video has stream status; image and external links remain accessible');
     assert.doesNotMatch(page.html, /<iframe|<video|rel="preconnect"|rel="preload"/);
     for(const image of page.html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g))assert.match(image[1],/^\//,'Facade images stay first-party');
     mode = 'empty-feeds';

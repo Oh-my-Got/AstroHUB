@@ -1,12 +1,13 @@
 ---
-interface Props { id:number; name:string; csrf?:string; saved?:boolean; returnTo?:string; compact?:boolean; bare?:boolean; }
-const {id,name,csrf,saved=false,returnTo='/#observatories',compact=false,bare=false}=Astro.props;
+interface Props { id:number; name:string; csrf?:string; expectedUserId?:number; saved?:boolean; returnTo?:string; compact?:boolean; bare?:boolean; }
+const {id,name,csrf,expectedUserId,saved=false,returnTo='/#observatories',compact=false,bare=false}=Astro.props;
 const href='/account/?'+new URLSearchParams({returnTo,observatoryId:String(id)})+'#account';
 ---
 <div class:list={["favorite-control", {compact,bare}]} data-favorite-control data-id={id} data-name={name}>
   <a data-favorite-link href={href} aria-label={`Save ${name} to favorites`}>♡ Save {name}</a>
   <form method="post" action="/api/favorites/" data-favorite-form hidden={!csrf}>
     <input type="hidden" name="csrf" value={csrf??''}/>
+    <input type="hidden" name="expectedUserId" value={expectedUserId??''}/>
     <input type="hidden" name="observatoryId" value={id}/>
     <input type="hidden" name="action" value={saved?'remove':'add'}/>
     <button aria-pressed={saved} aria-label={`${saved?'Remove':'Save'} ${name}${saved?' from favorites':' to favorites'}`}>{saved?'♥ Saved':'♡ Save'}</button>

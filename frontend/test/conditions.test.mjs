@@ -17,3 +17,15 @@ test('simultaneous gallery consumers share one read; failed reads retry only thr
  await Promise.allSettled([reader.load(),reader.load(),reader.load()]);assert.equal(calls,1);await assert.rejects(reader.load());assert.equal(calls,1);
  fail=false;await Promise.all([reader.load(true),reader.load(true)]);assert.equal(calls,2);await reader.load();assert.equal(calls,2);
 });
+
+test('shared refresh publishes once per read, isolates consumers and releases subscriptions',async()=>{
+ const {createGalleryCacheReader}=await import('../src/lib/gallery-cache.ts');
+ let calls=0,fail=false;const seen=[];
+ const reader=createGalleryCacheReader(async()=>{calls++;if(fail)throw Error('fixture');return {conditions:{},streams:[]};});
+ reader.subscribe(()=>{throw Error('broken consumer');});
+ const stop=reader.subscribe(update=>seen.push(update.ok));
+ await Promise.all([reader.load(),reader.load(true)]);assert.equal(calls,1);assert.deepEqual(seen,[true]);
+ await reader.load();assert.deepEqual(seen,[true]);
+ fail=true;await assert.rejects(reader.load(true));assert.deepEqual(seen,[true,false]);
+ stop();fail=false;await reader.load(true);assert.deepEqual(seen,[true,false]);assert.equal(calls,3);
+});

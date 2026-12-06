@@ -52,6 +52,14 @@ try {
  console.log('Automatic player, no obsolete controls or ready text, SDK failure, provider error and history restoration passed');
  const nojs=await browser.newContext({javaScriptEnabled:false}),np=await nojs.newPage();await np.goto(url);assert.equal(await np.getByRole('link',{name:'Open source:',exact:false}).count(),2);assert.equal(await np.locator('iframe,video').count(),0);assert.equal(await np.locator('[data-play-video]:visible').count(),0);
  // Public home uses one aggregate cache transport; never creates a player.
+ // A fresh database has no provider observations. Supply one deterministic state
+ // through the real aggregate response instead of depending on a live cache warmup.
+ await p.route('**/api/catalogue/cache/',async route=>{
+  const response=await route.fetch();assert.equal(response.status(),200);
+  const payload=await response.json();assert.ok(payload.streams.length>0);
+  const now=Date.now();payload.streams[0]={...payload.streams[0],state:'success',data:{status:'offline',embeddable:true},checkedAt:new Date(now).toISOString(),expiresAt:new Date(now+900000).toISOString()};
+  await route.fulfill({response,json:payload});
+ });
  const cacheCalls=[];p.on('request',r=>{if(r.url().includes('/api/catalogue/cache/'))cacheCalls.push(r.url());});
  await p.bringToFront();await p.clock.install();
  const cacheResponse=p.waitForResponse(r=>r.url().includes('/api/catalogue/cache/'));await p.goto(origin+'/#observatories');await p.locator('#observatories').scrollIntoViewIfNeeded();await cacheResponse;assert.equal(cacheCalls.length,1);assert.equal(await p.locator('iframe,video').count(),0);

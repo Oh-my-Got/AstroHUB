@@ -19,7 +19,7 @@ try{
  await page.getByRole('link',{name:'Observatories',exact:true}).click();await wait(()=>requests===1);
  const initialCount=await page.locator('.observatory-card').count();
  await page.evaluate(()=>{window.card=document.querySelector('.observatory-card');window.favorite=window.card.querySelector('.favorite-placeholder');window.favorite.dataset.personal='saved';window.focusLink=window.card.querySelector('a');window.focusLink.focus();});
- release();await wait(async()=>await page.locator('.observatory-card').first().locator('[data-condition-field=cloudCoverPercent]').textContent()==='77 %');
+ release();await wait(async()=>await page.locator('.observatory-card').first().locator('[data-cloud-percentage]').textContent().then(text=>/77\s%/.test(text)));
  assert.ok(await page.evaluate(()=>window.card===document.querySelector('.observatory-card')&&window.favorite===window.card.querySelector('.favorite-placeholder')&&window.favorite.dataset.personal==='saved'&&document.activeElement===window.focusLink));
  assert.equal(await page.locator('.observatory-card').count(),initialCount);assert.equal(await page.locator('.observatory-card').first().locator('[data-condition-field=humidityPercent]').textContent(),'Unknown');
  await page.getByRole('link',{name:'AstroHUB home',exact:true}).click();await page.getByRole('link',{name:'Observatories',exact:true}).click();await page.waitForTimeout(200);assert.equal(requests,1,'Repeated intersection does not refetch');
@@ -28,11 +28,11 @@ try{
  const failureContext=await browser.newContext();const failed=await failureContext.newPage();let retries=0;
  await failed.route('**/api/catalogue/cache/',async route=>{retries++;if(retries===1)await route.fulfill({status:503,json:{error:'unavailable'}});else{const id=await failed.locator('.observatory-card').first().getAttribute('data-observatory-id');await route.fulfill({json:{streams:[],conditions:{[id]:stale}}});}});
  await failed.goto(base+'/#observatories');await failed.locator('[data-gallery-retry]').waitFor({state:'visible'});assert.ok(await failed.locator('.observatory-card').count());await failed.locator('[data-gallery-retry]').click();await wait(async()=>await failed.locator('.observatory-card').first().locator('.conditions-summary').getAttribute('data-conditions-state')==='stale');assert.equal(retries,2);await failureContext.close();
- const detail=await browser.newContext({viewport:{width:375,height:812}});const dp=await detail.newPage();let detailMode='success',detailCalls=0;
+ const detail=await browser.newContext({viewport:{width:375,height:812}});await detail.route('https://www.youtube.com/iframe_api',route=>route.abort());await detail.route('https://www.youtube-nocookie.com/**',route=>route.fulfill({contentType:'text/html',body:'<p>Fixture player</p>'}));const dp=await detail.newPage();let detailMode='success',detailCalls=0;
  let failWeather;
- await dp.route('**/api/observatories/paranal/conditions/',async route=>{detailCalls++;if(detailMode==='failure'){await new Promise(resolve=>{failWeather=resolve;});await route.fulfill({status:503,json:{error:'Unavailable'}});}else if(detailMode==='malformed')await route.fulfill({json:{state:'success',data:{cloudCoverPercent:0}}});else if(detailMode==='unavailable')await route.fulfill({json:{state:'unavailable',data:null,fetchedAt:null,expiresAt:null}});else await route.fulfill({json:detailMode==='stale'?stale:fresh});});
- await dp.goto(base+'/observatories/paranal/');await dp.locator('.detail-conditions [data-condition-field=cloudCoverPercent]').getByText('77%',{exact:true}).waitFor();assert.ok(await dp.getByRole('link',{name:/Open source:/}).count());
- assert.equal(await dp.locator('iframe,video').count(),0);assert.ok(await dp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await dp.route('**/api/observatories/cfht/conditions/',async route=>{detailCalls++;if(detailMode==='failure'){await new Promise(resolve=>{failWeather=resolve;});await route.fulfill({status:503,json:{error:'Unavailable'}});}else if(detailMode==='malformed')await route.fulfill({json:{state:'success',data:{cloudCoverPercent:0}}});else if(detailMode==='unavailable')await route.fulfill({json:{state:'unavailable',data:null,fetchedAt:null,expiresAt:null}});else await route.fulfill({json:detailMode==='stale'?stale:fresh});});
+ await dp.goto(base+'/observatories/cfht/');await dp.locator('.detail-conditions [data-condition-field=cloudCoverPercent]').getByText('77%',{exact:true}).waitFor();assert.ok(await dp.getByRole('link',{name:/Open source:/}).count());
+ assert.ok(await dp.locator('[data-media]').count());assert.ok(await dp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  detailMode='stale';await dp.getByRole('button',{name:'Update conditions',exact:true}).click();await wait(async()=>await dp.locator('.detail-conditions .conditions-summary').getAttribute('data-conditions-state')==='stale');assert.equal(await dp.locator('[data-condition-time=observedAt]').getAttribute('datetime'),stale.data.observedAt);
  const weatherPanel=dp.locator('.detail-conditions');
  const weatherHeight=() => weatherPanel.evaluate(panel=>panel.getBoundingClientRect().height);
@@ -48,8 +48,8 @@ try{
  assert.equal(await weatherPanel.locator('[data-condition-field=cloudCoverPercent]').textContent(),'77%');
  assert.equal(await weatherHeight(),initialHeight);
  await dp.screenshot({path:'test-results/conditions-detail.png'});
- await dp.reload();detailMode='malformed';await dp.reload();await wait(async()=>await dp.locator('.detail-conditions .conditions-summary').getAttribute('data-conditions-state')==='unavailable');assert.ok(await dp.locator('h1').textContent());assert.ok(await dp.getByRole('link',{name:/Open source:/}).count());
+ detailMode='malformed';await dp.reload();await wait(async()=>await dp.locator('.detail-conditions .conditions-summary').getAttribute('data-conditions-state')==='unavailable');assert.ok(await dp.locator('h1').textContent());assert.ok(await dp.getByRole('link',{name:/Open source:/}).count());
  detailMode='unavailable';await dp.reload();await wait(async()=>await dp.locator('.detail-conditions .conditions-summary').getAttribute('data-conditions-state')==='unavailable');await detail.close();
- const nojs=await browser.newContext({javaScriptEnabled:false});const np=await nojs.newPage();await np.goto(base+'/observatories/paranal/');assert.ok(await np.getByText(/Enable JavaScript to load weather/).count());assert.equal(await np.getByRole('button',{name:'Update conditions'}).count(),0);await nojs.close();
+ const nojs=await browser.newContext({javaScriptEnabled:false});const np=await nojs.newPage();await np.goto(base+'/observatories/cfht/');assert.ok(await np.getByText(/Enable JavaScript to load weather/).count());assert.equal(await np.getByRole('button',{name:'Update conditions'}).count(),0);await nojs.close();
  console.log('PASS conditions browser: deferred single aggregate read, explicit retry, partial/malformed data, card/focus/personal DOM preservation, detail success/stale/unavailable/failure, attribution/timestamps and no-JS core.');
 }finally{await browser.close();}

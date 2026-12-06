@@ -22,11 +22,12 @@ const bp=await port(),fp=await port(),badp=await port();
 const origin='http://127.0.0.1:'+fp,backend='http://127.0.0.1:'+bp;
 let browser;
 try {
- await start('../../backend/',['dist/server.js'],{PORT:String(bp),FRONTEND_ORIGIN:origin,NODE_ENV:'test',CONDITIONS_REFRESH:'disabled'},backend+'/health');
+ await start('../../backend/',['dist/server.js'],{PORT:String(bp),FRONTEND_ORIGIN:origin,NODE_ENV:'test',CONDITIONS_REFRESH:'disabled',GOOGLE_CLIENT_ID:'browser-fixture',GOOGLE_CLIENT_SECRET:'browser-fixture'},backend+'/health');
  await start('../',['dist/server/entry.mjs'],{PORT:String(fp),HOST:'127.0.0.1',BACKEND_URL:backend},origin+'/');
  browser=await chromium.launch({channel:'chrome',headless:true});
  console.log('Browser ready');
  const c=await browser.newContext({javaScriptEnabled:false,viewport:{width:1280,height:800}}),p=await c.newPage();
+ await c.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
  p.setDefaultTimeout(15000);p.setDefaultNavigationTimeout(15000);
  await p.goto(origin+'/');
  const navigation=p.waitForResponse(res=>res.url().includes('/account/'));
@@ -118,6 +119,7 @@ try {
  assert.ok(!(await p.content()).includes(gu.email));
  await c.close();console.log('No-JS checks passed');
  const jc=await browser.newContext({reducedMotion:'reduce'}),jp=await jc.newPage();
+ await jc.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
  jp.setDefaultNavigationTimeout(15000);
  const js=await database.$transaction(tx=>createSession(tx,gu.id));
  await jc.addCookies([{name:'astro_session',value:js.token,url:origin,httpOnly:true,sameSite:'Lax'}]);

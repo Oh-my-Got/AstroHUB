@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
 import { database } from '../dist/database.js';
+import { catalogueLive, retiredCatalogueSlugs } from '../src/catalogue-live.ts';
 
 const children = [];
 
@@ -58,16 +59,16 @@ test('database health succeeds and catalogue contains seeded records', async () 
   const response = await fetch(base + '/api/observatories');
   assert.equal(response.status, 200);
   const rows = await response.json();
-  assert.ok(rows.some(row => row.slug === 'paranal'));
-  assert.ok(rows.some(row => row.slug === 'la-silla'));
+  assert.deepEqual(rows.map(row => row.slug).sort(), catalogueLive.map(row => row.slug).sort());
+  assert.ok(rows.every(row => !retiredCatalogueSlugs.includes(row.slug)));
   assert.equal(new Set(rows.map(row => row.slug)).size, rows.length);
 });
 
 test('detail returns public fields from the database', async () => {
-  const response = await fetch(base + '/api/observatories/paranal');
+  const response = await fetch(base + '/api/observatories/alma');
   assert.equal(response.status, 200);
   const row = await response.json();
-  assert.equal(row.slug, 'paranal');
+  assert.equal(row.slug, 'alma');
   assert.equal(row.country, 'Chile');
   assert.ok(row.feeds.length > 0);
   for (const feed of row.feeds) {
@@ -96,7 +97,7 @@ test('read-only routes reject mutations', async () => {
 });
 
 test('database failure is safe 503, while process health remains available', async () => {
-  for (const path of ['/api/observatories', '/api/observatories/paranal', '/health/database']) {
+  for (const path of ['/api/observatories', '/api/observatories/alma', '/health/database']) {
     const response = await fetch(unavailableBase + path, { signal: AbortSignal.timeout(8000) });
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: 'Database unavailable' });
@@ -132,7 +133,7 @@ test('feed persistence, isolation, ordering and runtime edits', async () => {
     row = await (await fetch(url)).json();
     assert.equal(row.name, 'Changed core');
     assert.equal(row.feeds[0].title, 'Changed feed');
-    assert.ok(!(await (await fetch(base + '/api/observatories/paranal')).json()).feeds.some(feed => feed.id === row.feeds[0].id));
+    assert.ok(!(await (await fetch(base + '/api/observatories/alma')).json()).feeds.some(feed => feed.id === row.feeds[0].id));
     await assert.rejects(database.feed.create({ data: { ...sources[0], provider: 'Test', observatoryId: fixture.id } }), error => error.code === 'P2002');
     await assert.rejects(database.feed.create({ data: { ...sources[1], provider: 'Test', observatoryId: -1 } }), error => error.code === 'P2003');
     await assert.rejects(database.feed.create({ data: { ...sources[1], sourceUrl: 'javascript:alert(1)', provider: 'Test', observatoryId: fixture.id } }));

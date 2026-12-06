@@ -26,6 +26,7 @@ try {
  browser=await chromium.launch({channel:'chrome',headless:true});
  const sites=await database.observatory.findMany({where:{listed:true},orderBy:{id:'asc'},take:2});assert.equal(sites.length,2);
  const c=await browser.newContext({javaScriptEnabled:false}),p=await c.newPage();p.setDefaultTimeout(15000);
+ await c.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
  await p.goto(origin+'/#observatories');
  await p.locator(`[data-favorite-control][data-id="${sites[0].id}"] a`).click();
  const email=prefix+'@example.test',password='favorite browser password';
@@ -43,6 +44,7 @@ try {
  assert.equal(await p.locator('.observatory-card').count(),1);
  console.log('No-JS registration intent, add, remove and empty state passed');
  const state=await c.storageState();const js=await browser.newContext({storageState:state,viewport:{width:1280,height:800}});const page=await js.newPage();page.setDefaultTimeout(15000);
+ await js.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
  await page.goto(origin+'/?view=all#observatories');
  const heart=id=>page.locator(`[data-favorite-control][data-id="${id}"] button`);
  await heart(sites[1].id).waitFor({state:'visible'});await heart(sites[1].id).click();

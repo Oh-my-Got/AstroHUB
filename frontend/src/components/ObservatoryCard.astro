@@ -5,8 +5,8 @@ import FavoriteControl from './FavoriteControl.astro';
 import CardWeather from './CardWeather.astro';
 import {countryFlag,sourceDescription,cardIdentity} from '../lib/card-presentation';
 import type { CatalogueObservatory } from '../lib/catalogue';
-interface Props { observatory: CatalogueObservatory; favoriteCsrf?:string; favoriteSaved?:boolean; }
-const { observatory, favoriteCsrf, favoriteSaved } = Astro.props;
+interface Props { observatory: CatalogueObservatory; favoriteCsrf?:string; favoriteUserId?:number; favoriteSaved?:boolean; }
+const { observatory, favoriteCsrf, favoriteUserId, favoriteSaved } = Astro.props;
 const { slug, location, preview } = observatory;
 const name=observatory.displayName ?? observatory.name;
 const flag=countryFlag(observatory.country);
@@ -27,7 +27,7 @@ const providers=[...new Set(sources.filter(source=>source.type==='video').map(so
       </div>}
     </>}
     <div class="stream-statuses" data-stream-summary><span class="stream-badge" data-status="unknown" title="The API has not confirmed the current broadcast state.">Status unknown</span></div>
-    <div class="favorite-placeholder"><FavoriteControl compact id={observatory.id} name={name} csrf={favoriteCsrf} saved={favoriteSaved} returnTo={favoriteCsrf?'/account#favorites':'/#observatories'} /></div>
+    <div class="favorite-placeholder"><FavoriteControl compact id={observatory.id} name={name} csrf={favoriteCsrf} expectedUserId={favoriteUserId} saved={favoriteSaved} returnTo={favoriteCsrf?'/account/#favorites':'/#observatories'} /></div>
   </div>
   <div class="card-content">
     <div class="card-heading-row">
