@@ -36,3 +36,13 @@ playwright-report/
 coverage/
 .DS_Store
 Thumbs.db
+# Publish only maintained project guides from docs.
+/docs/*
+!/docs/DEVELOPMENT.md
+!/docs/PRODUCTION_STARTUP.md
+!/docs/RELEASE_VERIFICATION.md
+!/docs/EDITORIAL_CONTENT.md
+!/docs/CATALOGUE_PREVIEWS.md
+!/docs/editorial-template.json
+*.p12
+*.pfx

@@ -63,4 +63,3 @@ Editorial files cannot create routes or change visibility. Missing entries are n
 The integration test exercises ALMA, fallback routes, shared homepage/favourites cards, metadata, map names, player selection, disabled autoplay, source links, failed optional enrichment, and 404/503. No account mutations or real provider calls are made. Screenshots are written under `frontend/test-results/editorial/`.
 
 Automated validation cannot confirm research accuracy, source availability, inventory membership or ongoing correspondence between prose and a changing stream. Those remain human review responsibilities. This work does not fix unrelated test expectations or change authentication, favourites, caches, catalogue visibility or SSR deployment decisions.
-
