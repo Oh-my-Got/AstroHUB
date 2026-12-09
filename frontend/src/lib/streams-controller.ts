@@ -14,7 +14,19 @@ export function mountDetailStreams(root: HTMLElement) {
     if(media){media.streamResolution=rows.get(Number(media.dataset.feedId));media.dispatchEvent(new Event('stream-resolution'));}
     for (const row of rows.values()) {
       const target = root.querySelector('[data-feed-id="' + row.feedId + '"] [data-stream-status]');
-      if (target) target.textContent = streamText(row);
+      const fresh=row.state==='success'&&Date.parse(row.expiresAt??'')>Date.now();
+      const twitch=fresh&&row.data?.status==='live'?row.data.twitch:undefined;
+      if (target) target.textContent = streamText(row)+(twitch?.title?' '+twitch.title:'');
+      const image=target?.parentElement?.querySelector<HTMLImageElement>('[data-twitch-preview]');
+      if(image){
+        const src=twitch?.preview?twitch.preview+'?checked='+Date.parse(row.checkedAt!):undefined;
+        if(!src){image.hidden=true;image.removeAttribute('src');}
+        else if(image.getAttribute('src')!==src){
+          image.onerror=()=>{image.hidden=true;};
+          image.hidden=false;
+          image.src=src;
+        }
+      }
     }
     if (badge) {
       const primary = rows.get(Number(badge.dataset.primaryStream));
@@ -33,7 +45,7 @@ export function mountDetailStreams(root: HTMLElement) {
     notice.textContent = 'Checking stream status…';
     try {
       const response = await fetch('/api/observatories/' + root.dataset.streamsSlug + '/streams/', {
-        cache: 'no-store', signal: AbortSignal.timeout(12000), redirect: 'error',
+        cache: 'no-store', signal: AbortSignal.timeout(24000), redirect: 'error',
       });
       if (!response.ok) throw new Error('Stream status unavailable');
       const updates = normalizeStreams(await response.json());

@@ -35,6 +35,7 @@ Use the committed lockfiles; do not treat an unpinned package upgrade as a setup
 | Frontend `PUBLIC_BACKEND_URL` | Retained example setting; current frontend source does not consume it and has no old development connection panel |
 | Backend `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google web client; redirect URI is `FRONTEND_ORIGIN` + `/auth/google/callback/` |
 | Backend `YOUTUBE_API_KEY` | Optional backend-only YouTube status API key; blank disables YouTube status refresh, not all source links |
+| Backend `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Optional backend-only Helix app credentials for channel status and fresh previews |
 | Backend `CONDITIONS_REFRESH=disabled` | Optional suppression of independent weather refresh |
 | Backend `STREAM_REFRESH=disabled` | Optional suppression of independent stream maintenance |
 

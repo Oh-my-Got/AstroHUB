@@ -24,12 +24,12 @@ function Start-App([string]$Kind) {
  $p=Start-Process $m.node -ArgumentList ($args | ForEach-Object {'"'+$_+'"'}) -WindowStyle Hidden -PassThru -RedirectStandardOutput "$($m.runDirectory)/$Kind.log" -RedirectStandardError "$($m.runDirectory)/$Kind-error.log"
  $state.processes+=Record-Process $p $Kind;Save-State;return $p
 }
-$old=@{};foreach($k in @('NODE_OPTIONS','NODE_ENV','DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','YOUTUBE_API_KEY','NGROK_AUTHTOKEN','SITE_URL','FRONTEND_ORIGIN','BACKEND_URL','ASTRO_TELEMETRY_DISABLED','PATH')){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
+$old=@{};foreach($k in @('NODE_OPTIONS','NODE_ENV','DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','YOUTUBE_API_KEY','TWITCH_CLIENT_ID','TWITCH_CLIENT_SECRET','NGROK_AUTHTOKEN','SITE_URL','FRONTEND_ORIGIN','BACKEND_URL','ASTRO_TELEMETRY_DISABLED','PATH')){$old[$k]=[Environment]::GetEnvironmentVariable($k)}
 $ownsState=$false
 try {
  $reservation=[IO.File]::Open($stateFile,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
  $reservation.Dispose();$ownsState=$true;Save-State
- foreach($k in @('NODE_OPTIONS','DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','YOUTUBE_API_KEY','NGROK_AUTHTOKEN')){[Environment]::SetEnvironmentVariable($k,$null)}
+ foreach($k in @('NODE_OPTIONS','DATABASE_URL','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','YOUTUBE_API_KEY','TWITCH_CLIENT_ID','TWITCH_CLIENT_SECRET','NGROK_AUTHTOKEN')){[Environment]::SetEnvironmentVariable($k,$null)}
  $env:PATH="$(Split-Path $m.node);$env:PATH";$env:NODE_ENV='production';$env:ASTRO_TELEMETRY_DISABLED='1'
  $env:SITE_URL=$env:FRONTEND_ORIGIN='https://'+$d.hostname;$env:BACKEND_URL='http://127.0.0.1:'+$d.backendPort
  $m | ConvertTo-Json | Set-Content "$($m.runDirectory)/machine.resolved.json"

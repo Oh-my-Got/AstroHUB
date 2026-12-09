@@ -95,7 +95,7 @@ The on-demand guide records the scope of the separate public playback checks.
 
 ## Operational limits
 
-Production Google OAuth and Twitch Helix status/metadata are deferred. The on-demand Windows deployment depends on a single host and ngrok account.
+Configure optional provider credentials in the backend process. Helix controls Twitch status and previews independently of embedded playback. The on-demand Windows deployment depends on a single host and ngrok account.
 
 The current authentication transport-peer rate limit and provider quota guards are process-local.
 Do not claim multi-instance coordination without implementing and verifying it in an authorized

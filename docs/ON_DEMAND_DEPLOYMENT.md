@@ -1,6 +1,6 @@
 # On-demand Windows deployment
 
-AstroHUB runs on a Windows host using PostgreSQL, the Node API, Astro's standalone Node server, Caddy and ngrok. The HTTPS demo is available while the host is awake, online and running the services and tunnel. YouTube and Twitch embedded playback were confirmed on the public deployment. Public account access uses password registration and login. Production Google OAuth and Twitch Helix metadata and availability are deferred. Twitch playback uses the channel name and the public hostname as the player parent. Individual feeds still depend on provider availability and embedding permissions.
+AstroHUB runs on a Windows host using PostgreSQL, the Node API, Astro's standalone Node server, Caddy and ngrok. The HTTPS demo is available while the host is awake, online and running the services and tunnel. YouTube and Twitch embedded playback were confirmed on the public deployment. Public account access uses password registration and login. Google sign-in requires a configured OAuth client and an exact public callback. Twitch Helix credentials enable status and previews. Twitch playback uses the channel name and the public hostname as the player parent. Individual feeds still depend on provider availability and embedding permissions.
 
 ## Install and configure once
 
@@ -47,4 +47,4 @@ Stop ngrok with Ctrl+C in its terminal, then run `./scripts/deployment/Stop.ps1`
 
 The free ngrok endpoint can show a browser interstitial and is subject to account usage limits, service interruptions and the assigned hostname. ngrok terminates public TLS. The tracked configuration disables the local inspector and remote agent management. Keep credential and request logs private.
 
-The [release verification guide](RELEASE_VERIFICATION.md) covers isolated application qualification. The existing `scripts/deployment/verify.ps1` harness uses a disposable loopback database and exercises the local proxy and lifecycle without a public tunnel. Actual YouTube and Twitch playback were checked separately through the public HTTPS endpoint. Public Google OAuth remains unconfigured, and Twitch status via Helix remains deferred.
+The [release verification guide](RELEASE_VERIFICATION.md) covers isolated application qualification. The existing `scripts/deployment/verify.ps1` harness uses a disposable loopback database and exercises the local proxy and lifecycle without a public tunnel. Actual YouTube and Twitch playback were checked separately through the public HTTPS endpoint. Use the private backend environment file for provider credentials, then restart the deployment to load them.

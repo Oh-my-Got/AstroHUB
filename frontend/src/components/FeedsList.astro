@@ -4,7 +4,7 @@ import DetailInfo from './DetailInfo.astro';
 import type { Feed } from '../lib/observatories';
 interface Props { feeds: Feed[]; slug: string; primary?: Feed; description?: string; }
 const { feeds, slug, primary, description } = Astro.props;
-const videos = feeds.filter(feed => feed.type === 'video' && feed.provider === 'YouTube');
+const videos = feeds.filter(feed => feed.type === 'video' && ['YouTube','Twitch'].includes(feed.provider));
 const statusFeeds = primary ? [primary, ...videos.filter(feed => feed.id !== primary.id)] : videos;
 const otherSources = feeds.filter(feed => feed.id !== primary?.id);
 ---
@@ -24,6 +24,7 @@ const otherSources = feeds.filter(feed => feed.id !== primary?.id);
       {statusFeeds.map(feed => <li data-feed-id={feed.id}>
         {statusFeeds.length > 1 && <strong>{feed.title}</strong>}
         <span data-stream-status>Status unknown.</span>
+        {feed.provider === 'Twitch' && <img data-twitch-preview hidden alt="" width="640" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" />}
       </li>)}
     </ul>
   </DetailInfo>}
@@ -39,5 +40,6 @@ const otherSources = feeds.filter(feed => feed.id !== primary?.id);
   p + ul { margin-block-start: .55rem; }
   li + li { margin-block-start: .35rem; }
   .stream-statuses { color: inherit; font-size: inherit; }
+  [data-twitch-preview] { max-inline-size: 100%; block-size: auto; margin-block-start: .4rem; }
   .stream-statuses strong, .stream-statuses span { display: block; }
 </style>

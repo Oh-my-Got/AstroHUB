@@ -33,7 +33,7 @@ The current [catalogue manifest](backend/src/catalogue-live.ts) contains 21 entr
 
 Use the [release verification guide](docs/RELEASE_VERIFICATION.md) for a fresh isolated qualification. It installs locked dependencies, builds both services and runs regression/browser tests using newly created disposable databases. Never run mutation tests against application data.
 
-The [on-demand deployment guide](docs/ON_DEMAND_DEPLOYMENT.md) covers the Windows host, Caddy proxy, ngrok HTTPS tunnel, private configuration and start/stop commands. The demo is available while its host and tunnel are running. YouTube and Twitch embedded playback were confirmed on the public deployment. Twitch Helix status/metadata and production Google OAuth are deferred. See the [production startup contract](docs/PRODUCTION_STARTUP.md) for runtime and proxy requirements.
+The [on-demand deployment guide](docs/ON_DEMAND_DEPLOYMENT.md) covers the Windows host, Caddy proxy, ngrok HTTPS tunnel, private configuration and start/stop commands. The demo is available while its host and tunnel are running. YouTube and Twitch embedded playback were confirmed on the public deployment. Twitch Helix status and previews are available with backend app credentials. Google sign-in requires a configured OAuth client and callback. See the [production startup contract](docs/PRODUCTION_STARTUP.md) for runtime and proxy requirements.
 
 For content maintenance, see [editorial content](docs/EDITORIAL_CONTENT.md) and [preview attribution](docs/CATALOGUE_PREVIEWS.md). Source links and third-party attribution must be preserved; no blanket reuse licence is asserted.
 
