@@ -1,0 +1,11 @@
+{
+  "applicationRoot": "./source",
+  "node": "./tools/node/node.exe",
+  "caddy": "./tools/caddy/caddy.exe",
+  "postgresBin": "./tools/postgresql/bin",
+  "postgresData": "./postgres",
+  "databaseName": "astrohub_demo",
+  "databasePort": 55450,
+  "secretsFile": "./backend.env",
+  "runDirectory": "./run"
+}

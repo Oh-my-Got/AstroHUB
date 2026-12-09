@@ -1,0 +1,9 @@
+version: 3
+agent:
+  web_addr: false
+  remote_management: false
+endpoints:
+  - name: observatory-demo
+    url: https://unifier-singer-purely.ngrok-free.dev
+    upstream:
+      url: http://127.0.0.1:8080

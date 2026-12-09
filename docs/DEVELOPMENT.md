@@ -111,6 +111,8 @@ A frontend build requires stable catalogue reads; optional cache failures are al
 is not. `npm start` is **production-only**, not a local HTTP preview shortcut. A real production
 launch needs the [production contract](PRODUCTION_STARTUP.md), including build/runtime origin parity.
 
+For the Windows HTTPS demo, use the [on-demand deployment guide](ON_DEMAND_DEPLOYMENT.md) and its separate private machine configuration.
+
 ## 5. Isolated verification prerequisites
 
 Do not run a wildcard test command: several suites create/delete users and catalogue fixtures.

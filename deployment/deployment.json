@@ -1,0 +1,8 @@
+{
+  "hostname": "unifier-singer-purely.ngrok-free.dev",
+  "nodeVersion": "v22.23.5",
+  "caddyVersion": "v2.11.9",
+  "backendPort": 3001,
+  "frontendPort": 4321,
+  "proxyPort": 8080
+}

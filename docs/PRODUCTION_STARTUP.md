@@ -1,7 +1,6 @@
 # Production startup contract
 
-This contract prepares the existing standalone Node services. It does not choose a
-hosting platform or deploy them. Use Node >=22.23.5 <23. Recheck advisories before deployment.
+Use this contract for the standalone Node services and the [on-demand Windows deployment](ON_DEMAND_DEPLOYMENT.md). Use Node >=22.23.5 <23.
 
 ## Configuration and build
 
@@ -91,16 +90,12 @@ Node loader hook. It never imports Prisma or connects to a database. The fronten
 against an in-memory backend, exercises local standalone and production entry modes, simulates
 trusted proxy headers, and checks valid/rejected forms. These checks do **not** certify an
 actual TLS proxy, certificate, remote database, live OAuth provider or deployed environment.
-Those remain deployment acceptance checks; no deployment has been performed.
+The on-demand guide records the scope of the separate public playback checks.
 
 
-## Pending deployment acceptance
+## Operational limits
 
-This application contract is implemented; hosting and deployment are still pending. Before a real
-launch, select/review the hosting topology, verify TLS and proxy-header isolation, provision a
-least-privilege database role, apply reviewed migrations, rehearse backup/restore and service
-shutdown, and verify real OAuth redirects/provider behaviour. Recheck dependency/runtime advisories:
-Prior advisory results are not a continuing guarantee.
+Production Google OAuth and Twitch Helix status/metadata are deferred. The on-demand Windows deployment depends on a single host and ngrok account.
 
 The current authentication transport-peer rate limit and provider quota guards are process-local.
 Do not claim multi-instance coordination without implementing and verifying it in an authorized

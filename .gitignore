@@ -39,6 +39,7 @@ Thumbs.db
 # Publish only maintained project guides from docs.
 /docs/*
 !/docs/DEVELOPMENT.md
+!/docs/ON_DEMAND_DEPLOYMENT.md
 !/docs/PRODUCTION_STARTUP.md
 !/docs/RELEASE_VERIFICATION.md
 !/docs/EDITORIAL_CONTENT.md
@@ -46,3 +47,6 @@ Thumbs.db
 !/docs/editorial-template.json
 *.p12
 *.pfx
+
+# Private deployment configuration, logs and data.
+/.deployment-local/
