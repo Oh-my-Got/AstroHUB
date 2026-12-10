@@ -1,7 +1,7 @@
 import type { CatalogueEntry } from './catalogue-import.ts';
 
 // Research expansion reviewed 2026-11-29. Coordinates are map/weather references;
-// their precision is explicit below. Approved publication prose remains in JSON.
+// their precision is explicit below. Published descriptions are maintained in editorial JSON.
 type Source = {
   slug: string; name: string; country: string; latitude: number; longitude: number;
   description: string; officialUrl: string; coordinateSource: string; coordinateNote: string;

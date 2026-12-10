@@ -67,7 +67,7 @@ const { title, description, mainLabel = 'Page content', noindex, canonicalPath, 
     .site-shell { grid-template-areas: 'deck' 'main'; grid-template-rows: auto minmax(0, 1fr); }
     main { padding-block-start: 0; padding-block-end: env(safe-area-inset-bottom, 0px); }
   }
-  /* Measured height fallback approved 2026-10-07; see NavigationDeck.measurements.md. */
+  /* Short viewports use document scrolling so the main content stays reachable. */
   @media (max-height: 36rem) {
     .site-shell { block-size: auto; min-block-size: 100vh; min-block-size: 100dvh; grid-template-rows: auto auto; }
     main { overflow: visible; }

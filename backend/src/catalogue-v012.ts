@@ -1,4 +1,4 @@
-/* Geographic-diversity catalogue approved by the user on 2026-10-13. */
+/* V0.12 catalogue entries selected for geographic diversity. */
 import type { CatalogueEntry } from "./catalogue-import.ts";
 
 export const catalogueV012 = [

@@ -2,7 +2,7 @@ import type { Prisma } from './generated/prisma/client.ts';
 import { catalogueV012 } from './catalogue-v012.ts';
 import { importCatalogue } from './catalogue-import.ts';
 
-/** Approved V0.12 adjustments only; never delete sites or overwrite editorial changes. */
+/** Apply V0.12 catalogue changes without deleting sites or overwriting editorial content. */
 export async function importV012(transaction: Prisma.TransactionClient, apply = false) {
   const report = await importCatalogue(transaction, catalogueV012, apply);
   const retirement = { slug: 'paranal', listed: true };

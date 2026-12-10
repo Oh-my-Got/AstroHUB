@@ -40,7 +40,7 @@ const slots = items.length + 2;
   .navigation-links { grid-column: span var(--deck-primary-count); display: grid; grid-template-columns: repeat(var(--deck-primary-count), minmax(0, 1fr)); align-items: center; gap: var(--deck-item-gap); list-style: none; margin: 0; padding: 0; min-inline-size: 0; }
   .navigation-links li { min-inline-size: 0; }
   @supports (grid-template-columns: subgrid) { .navigation-links { grid-template-columns: subgrid; } }
-  /* Measured thresholds approved 2026-10-07; see NavigationDeck.measurements.md. */
+  /* Reduce navigation density as the portrait container narrows. */
   @media (aspect-ratio < 1 / 1) {
   @container navigation-deck (width < 62.5rem) { .navigation-layout { --deck-item-gap: .5rem; --deck-region-gap: 1rem; } }
   @container navigation-deck (width < 61.5rem) { .navigation-layout { --deck-padding: .5rem; } }
